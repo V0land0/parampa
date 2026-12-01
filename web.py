@@ -34,6 +34,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import dish_art
 import favicon
+import seo_menus
 import photos
 import planner
 import users
@@ -694,7 +695,8 @@ def menu_page(st: dict, env: dict, error: str = "", day: int | None = None) -> b
             if cdays else "Оранжевая точка — в этот день готовим, в остальные доедаем приготовленное накануне.")
     out.append(f'<p class="muted small" style="margin:-4px 4px 12px">{hint}</p>')
     out.append(f'<a class="btn" href="/list">Список покупок · {planner.rub(p["pay_total"])}</a>'
-               f'<a class="btn sec" href="/dishes">Все блюда и замены</a>')
+               f'<a class="btn sec" href="/dishes">Все блюда и замены</a>'
+               f'<form method=post action=/share>{hidden_t()}<button class=sec>Поделиться меню</button></form>')
     out.append(kbju_block(p, c))
     out.append(f'<p class="muted small" style="text-align:center">★ — любят дети · цены от '
                f'{E(collected_label())} · меню от {E(p["created"])}</p>')
@@ -910,7 +912,7 @@ document.getElementById('pbar').style.width=(buy.length?100*n/buy.length:0)+'%'}
 all.forEach(el=>{{const cb=el.querySelector(':scope>input'),k=el.dataset.k;cb.checked=!!s[k];el.classList.toggle('done',cb.checked);
 cb.addEventListener('change',()=>{{s[k]=cb.checked;el.classList.toggle('done',cb.checked);prog();
 try{{localStorage.setItem(K,JSON.stringify(s))}}catch(e){{}}}})}});prog();
-const listText=()=>{json.dumps("Покупки · " + store)}+'\\n'+buy.filter(el=>!el.classList.contains('done')).map(el=>'— '+el.dataset.t).join('\\n');
+const listText=()=>{json.dumps("Покупки · " + store)}+'\\n'+buy.filter(el=>!el.classList.contains('done')).map(el=>'— '+el.dataset.t).join('\\n')+'\\n\\nСписок собран в parampa.ru — меню на неделю под бюджет';
 document.getElementById('tg').addEventListener('click',e=>{{e.currentTarget.href='https://t.me/share/url?url='+
 encodeURIComponent(location.origin)+'&text='+encodeURIComponent(listText())}});
 document.getElementById('wa').addEventListener('click',e=>{{e.currentTarget.href='https://wa.me/?text='+encodeURIComponent(listText())}});
@@ -1058,6 +1060,19 @@ RECIPE_SECTIONS = [
 ]
 
 
+def short_ing(k: str) -> str:
+    """«Рис круглозёрный/длиннозёрный» → «рис круглозёрный», «Сметана 15–20%» → «сметана», «Яйца С1/С0» → «яйца»."""
+    name = planner.ING[k]["name"].split("/")[0].split("(")[0]
+    return " ".join(w for w in name.split() if not re.search(r"\d", w)).lower().strip(" ,")
+
+
+def main_ings(r: dict, n: int = 3) -> list[str]:
+    """Главные продукты блюда — по количеству, без лука, чеснока, яиц и бакалеи."""
+    skip = planner.PANTRY | {"onion", "garlic", "eggs", "butter", "sourcream", "milk"}
+    ks = sorted((k for k in r["ing"] if k not in skip), key=lambda k: -r["ing"][k] * (50 if planner.ING[k]["unit"] == "pcs" else 1))
+    return [short_ing(k) for k in ks[:n]]
+
+
 def recipe_section(r: dict) -> tuple[str, str]:
     for slug, name, test in RECIPE_SECTIONS:
         if test(r):
@@ -1068,7 +1083,7 @@ def recipe_section(r: dict) -> tuple[str, str]:
 def recipe_meta(r: dict, t: dict, kc, pr, fa, ca, key: str) -> dict:
     """Заголовок, описание и разметка schema.org/Recipe для поисковиков (рецепт на семью 2 + 2 по умолчанию)."""
     name = r["name"]
-    main = [n.lower() for _, n, _, _ in t["ings"][:4]]
+    main = main_ings(r, 4)
     desc = (f"{name}: пошаговый рецепт на семью из 4 человек. Продукты: {', '.join(main)}. "
             f"{r['minutes']} минут, выход около {kg(t['yield'])}, {kc:.0f} ккал на порцию взрослого.")
     section = recipe_section(r)[1]
@@ -1123,7 +1138,8 @@ def recipes_page() -> bytes:
             f'<p class=muted style="margin:-4px 0 12px">{n} простых домашних блюд: завтраки, супы, курица, рыба, котлеты. '
             f'У каждого — продукты в граммах на семью из 4 человек, пошаговые шаги, время и КБЖУ. '
             f'★ — блюда, которые любят дети.</p>{cta}'
-            f'<div class=chips style="margin:14px 0 4px">{toc}</div>' + "".join(parts) + cta)
+            f'<div class=chips style="margin:14px 0 4px">{toc}</div>' + collections_block()
+            + '<a class="btn sec" href="/menu">Готовые меню на неделю под бюджет</a>' + "".join(parts) + cta)
     items = [{"@type": "ListItem", "position": i, "url": abs_url(f"/recipe/{r['key']}")}
              for i, r in enumerate(planner.RECIPES, 1)]
     return page("Рецепты", body, "recipes", {
@@ -1144,6 +1160,7 @@ Disallow: /account
 Disallow: /admin/
 Disallow: /pimg/
 Disallow: /photo/
+Disallow: /m/
 Allow: /
 
 User-agent: Yandex
@@ -1157,6 +1174,7 @@ Disallow: /account
 Disallow: /admin/
 Disallow: /pimg/
 Disallow: /photo/
+Disallow: /m/
 Allow: /
 
 Sitemap: {site}/sitemap.xml
@@ -1165,12 +1183,293 @@ Sitemap: {site}/sitemap.xml
 
 def sitemap() -> bytes:
     day = now_msk().strftime("%Y-%m-%d")
-    urls = [("/", "1.0"), ("/recipes", "0.9")] + [(f"/recipe/{r['key']}", "0.7") for r in planner.RECIPES] + \
-           [("/privacy", "0.2")]
+    menus = seo_menus.load()["menus"]
+    urls = ([("/", "1.0"), ("/menu", "0.9"), ("/recipes", "0.9")]
+            + [(f"/menu/{x['slug']}", "0.8") for x in seo_menus.pages() if x["slug"] in menus]
+            + [(f"/recipes/{c[0]}", "0.8") for c in COLLECTIONS if len(collection_recipes(c[0])) >= 3]
+            + [(f"/recipe/{r['key']}", "0.7") for r in planner.RECIPES] + [("/privacy", "0.2")])
     body = "".join(f"<url><loc>{abs_url(u)}</loc><lastmod>{day}</lastmod><priority>{pr}</priority></url>" for u, pr in urls)
     return ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
             + body + "</urlset>").encode()
 
+
+
+# ------------------------------------------------------------------ готовые меню под бюджет (/menu)
+def week_table(slots: list, start_day: int, alts: dict | None, cook_days: list | None) -> str:
+    """Меню по дням: завтрак, обед, ужин со ссылками на рецепты."""
+    order = {"breakfast": 0, "lunch": 1, "dinner": 2}
+    days = sorted({d for d, _, _ in slots})
+    out = []
+    for d in days:
+        wd = WEEKDAYS_FULL[(start_day + d) % 7].capitalize()
+        cook = " · <span class=tag>готовим</span>" if cook_days and d in cook_days else ""
+        rows = "".join(
+            f'<li><span class="muted small">{planner.MEAL_NAMES[m]}</span><br>'
+            f'<a href="/recipe/{E(k)}">{E(planner.dish_name(planner.REC[k], alts))}</a></li>'
+            for _, m, k in sorted((x for x in slots if x[0] == d), key=lambda x: order[x[1]]))
+        out.append(f'<div class=wday><h3>{wd}{cook}</h3><ul>{rows}</ul></div>')
+    return f'<div class=week>{"".join(out)}</div>'
+
+
+def plan_shopping(plan: dict) -> str:
+    """Список покупок по отделам — для публичных страниц (без ссылок на выбор товара)."""
+    order = [n for n, _ in DEPARTMENTS] + ["Крупы и бакалея"]
+    groups: dict[str, list] = {}
+    for l in plan["lines"]:
+        if not l["pantry"]:
+            groups.setdefault(department(l["key"]), []).append(l)
+    out = []
+    for g in sorted(groups, key=lambda g: order.index(g) if g in order else 99):
+        rows = "".join(f'<li><span>{E(l["name"])} <span class="muted small">— {planner.qty_label(l["qty"], planner.ING[l["key"]]["unit"])}'
+                       f'</span></span><span class=muted>{planner.rub(l["pay"])}</span></li>' for l in groups[g])
+        out.append(f'<h3 style="margin:14px 0 4px">{E(g)}</h3><ul class=ings>{rows}</ul>')
+    return "".join(out)
+
+
+SEO_CSS = ("<style>.week{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}"
+           ".wday{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}"
+           ".wday h3{font-size:15px;margin:0 0 4px}.wday ul{list-style:none;margin:0;padding:0}"
+           ".wday li{padding:4px 0;font-size:14px;line-height:1.3}.wday a{color:var(--ink)}"
+           "@media(max-width:420px){.week{grid-template-columns:1fr}}</style>")
+
+
+def prices_date() -> str:
+    ts = planner.last_collected() or ""
+    try:
+        return datetime.fromisoformat(ts).strftime("%d.%m.%Y")
+    except ValueError:
+        return "сегодня"
+
+
+def budget_menu_page(slug: str) -> bytes | None:
+    data = seo_menus.load()
+    m = data["menus"].get(slug)
+    if not m:
+        return None
+    plan, b = m["plan"], m["budget"]
+    store = planner.STORE_NAMES[plan["store"]]
+    others = sorted(plan.get("other", {}).items(), key=lambda x: x[1])
+    cmp_rows = "".join(f'<div class=row style="min-height:32px"><span>{E(planner.STORE_NAMES[s_])}</span>'
+                       f'<span>{planner.rub(v)}</span></div>' for s_, v in others)
+    dishes = planner.dishes_summary([tuple(x) for x in plan["slots"]], plan.get("cook_days"))
+    mains = [k for k, _, _ in dishes if planner.REC[k]["meal"] != "breakfast"]
+    bfs = [k for k, _, _ in dishes if planner.REC[k]["meal"] == "breakfast"]
+    alts = plan.get("alt_map")
+    names = lambda ks: ", ".join(planner.dish_name(planner.REC[k], alts).lower() for k in ks)
+    h1 = f"Меню на неделю на {b:,} рублей {m['family']}".replace(",", " ")
+    cook_days = plan.get("cook_days") or []
+    cook_txt = " и ".join(WEEKDAYS_FULL[d % 7] for d in cook_days)
+    siblings = [x for x in seo_menus.pages() if x["slug"] in data["menus"] and x["slug"] != slug]
+    same_fam = [x for x in siblings if (x["adults"], x["kids"]) == (m["adults"], m["kids"])]
+    other_fam = [x for x in siblings if (x["adults"], x["kids"]) != (m["adults"], m["kids"]) and x["budget"] == b]
+    links = "".join(f'<a class=chip href="/menu/{x["slug"]}">на {x["budget"]:,} ₽</a>'.replace(",", " ") for x in same_fam)
+    links2 = "".join(f'<a class=chip href="/menu/{x["slug"]}">{E(x["family"])}</a>' for x in other_fam)
+    body = (SEO_CSS + f'<h1>{E(h1)}</h1>'
+            f'<p class=muted style="margin:-4px 0 12px">Готовое меню {E(m["family_long"])}: завтраки, обеды и ужины '
+            f'на 7 дней, рецепты и список продуктов с ценами. Обеды и ужины готовим 2 раза в неделю — {E(cook_txt)}.</p>'
+            f'<div class=card><div class=row><span class=muted style="font-weight:600">Продукты на неделю</span>'
+            f'<span class=pill>в бюджете</span></div><div style="margin-top:6px"><span class=big>{planner.rub(plan["food_total"])}</span>'
+            f'<span class=muted> из {planner.rub(b)}</span></div>'
+            f'<div class=muted style="margin-top:6px">{E(store)} — дешевле всего, на кассе {planner.rub(plan["pay_total"])}. '
+            f'{E(m["tier_note"])}</div>'
+            + (f'<details style="margin-top:6px"><summary>То же меню в других магазинах</summary>{cmp_rows}</details>' if cmp_rows else "")
+            + f'<p class="muted small" style="margin:8px 0 0">Цены доставки в Москве и области на {prices_date()}, '
+              f'пересчитываются каждое утро.</p></div>'
+            f'<form method=post action=/start><input type=hidden name=from value="{E(slug)}">'
+            f'<button>Взять это меню и поменять под себя</button></form>'
+            + ('<p class="muted small" style="margin:6px 4px 0;text-align:center">Ваше текущее меню заменится этим.</p>'
+               if (getattr(_req, "st", None) or {}).get("plan") else "") +
+            f'<h2 style="margin:20px 4px 8px">Меню по дням</h2>'
+            + week_table([tuple(x) for x in plan["slots"]], 0, alts, cook_days)
+            + f'<div class=card><h2>Что готовим</h2><p style="margin:0 0 6px"><b>Обеды и ужины:</b> {E(names(mains))}.</p>'
+              f'<p style="margin:0"><b>Завтраки:</b> {E(names(bfs))}.</p></div>'
+            f'<div class=card><h2>Список продуктов на неделю</h2><p class="muted small" style="margin:0">'
+            f'Цены {E(store)}. Соль, масло и муку обычно не покупают каждую неделю — в списке их нет.</p>'
+            + plan_shopping(plan) + '</div>'
+            + (f'<h2 style="margin:20px 4px 8px">Другой бюджет</h2><div class=chips>{links}</div>' if links else "")
+            + (f'<h2 style="margin:20px 4px 8px">Другой состав семьи</h2><div class=chips>{links2}</div>' if links2 else "")
+            + '<div class="card tint" style="margin-top:16px"><h2>Своё меню за минуту</h2><p style="margin:0">Укажите свою '
+              'семью, бюджет и магазины — подберём меню, которое подходит именно вам, и соберём список покупок.</p>'
+              '<form method=post action=/start><button>Подобрать своё меню</button></form></div>')
+    desc = (f"{h1}: готовое меню на 7 дней с рецептами и списком продуктов. По ценам на {prices_date()} — "
+            f"{planner.rub(plan['food_total'])} в {store}. Обеды: {names(mains[:3])}.")
+    crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Меню на неделю", "item": abs_url("/menu")},
+        {"@type": "ListItem", "position": 2, "name": h1, "item": abs_url(f"/menu/{slug}")}]}
+    return page(h1, body, "recipes", {"title": f"{h1} — рецепты и список продуктов | Парампару",
+                                      "description": desc, "canonical": f"/menu/{slug}", "index": True,
+                                      "jsonld": [crumbs]})
+
+
+def menus_index_page() -> bytes:
+    data = seo_menus.load()
+    groups: dict[tuple, list] = {}
+    for x in seo_menus.pages():
+        if x["slug"] in data["menus"]:
+            groups.setdefault((x["adults"], x["kids"]), []).append(x)
+    parts = []
+    for fam, xs in groups.items():
+        rows = "".join(f'<a class=setrow href="/menu/{x["slug"]}"><span>На {x["budget"]:,} рублей'.replace(",", " ")
+                       + f'<br><span class="muted small">сегодня {planner.rub(data["menus"][x["slug"]]["plan"]["food_total"])}'
+                       f' в {E(planner.STORE_NAMES[data["menus"][x["slug"]]["plan"]["store"]])}</span></span></a>' for x in xs)
+        parts.append(f'<h2 style="margin:18px 4px 8px">{E(seo_menus.FAMILIES[fam][1].capitalize())}</h2>'
+                     f'<div class=card style="padding:4px 16px">{rows}</div>')
+    body = ('<h1>Меню на неделю под бюджет</h1><p class=muted style="margin:-4px 0 12px">Готовые меню на 7 дней для '
+            'одного, двоих и семьи с детьми: завтраки, обеды и ужины с рецептами и список продуктов. Суммы — по '
+            f'сегодняшним ценам доставки Магнита, ВкусВилла, Глобуса и METRO ({prices_date()}).</p>'
+            + "".join(parts) +
+            '<form method=post action=/start><button>Подобрать меню под свою семью</button></form>')
+    return page("Меню на неделю под бюджет", body, "recipes", {
+        "title": "Меню на неделю под бюджет: на 3000, 5000, 7000 и 10 000 рублей | Парампару",
+        "description": "Готовые меню на неделю для одного, двоих и семьи из 3–5 человек под разный бюджет: "
+                       "рецепты и список продуктов по сегодняшним ценам доставки в Москве.",
+        "canonical": "/menu", "index": True})
+
+
+SEO_STATE = {"busy": False}
+
+
+def seo_refresher() -> None:
+    """Фоновый поток: пересчитывает страницы /menu, когда сборщик обновил цены."""
+    import time as _t
+    while True:
+        try:
+            data = seo_menus.load()
+            if planner.last_collected() and planner.last_collected() != data.get("prices_at"):
+                SEO_STATE["busy"] = True
+                seo_menus.refresh(lock=PLAN_SEM, log=log.info)
+        except Exception as e:  # noqa: BLE001
+            log.warning("SEO-меню не пересчитались: %s", e)
+        finally:
+            SEO_STATE["busy"] = False
+        _t.sleep(1800)
+
+
+# ------------------------------------------------------------------ подборки рецептов (/recipes/<подборка>)
+def _has(*keys):
+    return lambda r: any(k in r["ing"] for k in keys)
+
+
+COLLECTIONS = [
+    ("iz-kurinogo-farsha", "Что приготовить из куриного фарша", _has("chicken_mince"),
+     "Тефтели, котлеты, голубцы и суп с фрикадельками из куриного фарша — простые блюда, которые любят дети."),
+    ("iz-farsha-indeyki", "Что приготовить из фарша индейки", _has("turkey_mince"),
+     "Нежирные блюда из фарша индейки: тефтели, котлеты, макароны с соусом и фаршированные кабачки."),
+    ("iz-farsha", "Блюда из фарша на каждый день", _has("chicken_mince", "turkey_mince", "beef_mince", "mixed_mince"),
+     "Котлеты, тефтели, запеканки и макароны по-флотски — всё, что можно приготовить из фарша."),
+    ("iz-kuricy", "Блюда из курицы на ужин", _has("chicken_fillet", "chicken_thigh", "chicken_drumstick", "chicken_wings"),
+     "Курица с гречкой, рисом и овощами, тушёная и запечённая — простые ужины для всей семьи."),
+    ("iz-indeyki", "Блюда из индейки", _has("turkey", "turkey_mince"),
+     "Индейка с гречкой, рисом и овощами, гуляш и котлеты — лёгкие блюда с большим количеством белка."),
+    ("iz-pecheni", "Блюда из куриной печени", _has("chicken_liver"),
+     "Печень в сметане, с пюре и печёночные оладьи — недорогие блюда, богатые железом."),
+    ("iz-ryby", "Рыбные блюда на ужин", lambda r: "fish" in r["tags"],
+     "Минтай, хек, треска и горбуша: запечённая рыба, рыбные котлеты, уха и паста с тунцом."),
+    ("iz-tvoroga", "Что приготовить из творога", _has("cottage", "cottage_light"),
+     "Сырники, ленивые вареники, творожная запеканка и творог с ягодами — завтраки и ужины для детей."),
+    ("iz-kabachkov", "Блюда с кабачками", _has("zucchini"),
+     "Кабачки в рагу, запеканках, с курицей, рыбой и фаршем."),
+    ("s-grechkoy", "Блюда с гречкой", _has("buckwheat"),
+     "Гречка по-купечески, с курицей, грибами, тефтелями и печенью."),
+    ("s-bulgurom", "Блюда с булгуром", _has("bulgur"),
+     "Булгур с курицей, рыбой и тефтелями — быстрый и сытный гарнир."),
+    ("supy", "Супы на каждый день", lambda r: "soup" in r["tags"],
+     "Борщ, щи, куриный суп, суп с фрикадельками, уха и супы-пюре — на семью из 4 человек."),
+    ("bystrye-uzhiny", "Быстрые ужины за 30–35 минут", lambda r: r["meal"] == "main" and r["minutes"] <= 35,
+     "Ужины, которые готовятся за полчаса: паста, курица с гарниром, рыба и салаты."),
+    ("lyubimye-detmi", "Блюда, которые любят дети", lambda r: r["meal"] == "main" and "fav" in r["tags"],
+     "Тефтели, котлеты, макароны, сырники и супы, которые обычно едят без уговоров."),
+    ("zavtraki-dlya-detey", "Завтраки для детей", lambda r: r["meal"] == "breakfast" and "fav" in r["tags"],
+     "Сырники, блины, оладьи, гренки, маффины и каши, которые дети едят с удовольствием."),
+    ("legkie-uzhiny", "Лёгкие ужины", lambda r: r["meal"] == "main" and "light" in r["tags"] and "soup" not in r["tags"],
+     "Нежирные ужины с курицей, индейкой, рыбой и овощами."),
+    ("na-neskolko-dney", "Блюда, которые можно приготовить на 2–3 дня",
+     lambda r: r["meal"] == "main" and "nobatch" not in r["tags"] and ("soup" in r["tags"] or r.get("group") in ("mince", "thigh", "beef")),
+     "Супы, котлеты, тефтели и тушёное мясо: готовим один раз — едим несколько дней, в холодильнике хранятся до 4 дней."),
+]
+COLLECTION_BY_SLUG = {c[0]: c for c in COLLECTIONS}
+
+
+def collection_recipes(slug: str) -> list:
+    _, _, test, _ = COLLECTION_BY_SLUG[slug]
+    return sorted((r for r in planner.RECIPES if test(r)), key=lambda r: ("fav" not in r["tags"], r["minutes"]))
+
+
+def collection_page(slug: str) -> bytes | None:
+    if slug not in COLLECTION_BY_SLUG:
+        return None
+    _, title, _, intro = COLLECTION_BY_SLUG[slug]
+    rs = collection_recipes(slug)
+    if len(rs) < 3:
+        return None
+    rows = "".join(f'<a class=meal href="/recipe/{E(r["key"])}">{thumb(r["key"])}<span class=t><h3>{E(r["name"])}{fav(r)}</h3>'
+                   f'<span class="muted small">{r["minutes"]} мин · {E(", ".join(main_ings(r)))}'
+                   f'</span></span></a>' for r in rs)
+    other = "".join(f'<a class=chip href="/recipes/{c[0]}">{E(c[1])}</a>' for c in COLLECTIONS
+                    if c[0] != slug and len(collection_recipes(c[0])) >= 3)
+    h1 = f"{title}: {plural(len(rs), 'рецепт', 'рецепта', 'рецептов')}"
+    body = (f'<h1>{E(h1)}</h1><p class=muted style="margin:-4px 0 12px">{E(intro)} У каждого рецепта — продукты '
+            f'в граммах на семью из 4 человек, шаги и время готовки.</p><div class="card flat">{rows}</div>'
+            '<div class="card tint"><h2>Меню на неделю с такими блюдами</h2><p style="margin:0">Подберём завтраки, обеды '
+            'и ужины под ваш бюджет и соберём список покупок там, где дешевле.</p>'
+            '<form method=post action=/start><button>Подобрать меню</button></form></div>'
+            f'<h2 style="margin:20px 4px 8px">Другие подборки</h2><div class=chips>{other}</div>')
+    items = [{"@type": "ListItem", "position": i, "url": abs_url(f"/recipe/{r['key']}")} for i, r in enumerate(rs, 1)]
+    return page(title, body, "recipes", {
+        "title": f"{title} — {plural(len(rs), 'рецепт', 'рецепта', 'рецептов')} с граммовками | Парампару",
+        "description": f"{intro} {len(rs)} рецептов с продуктами в граммах, шагами и временем готовки.",
+        "canonical": f"/recipes/{slug}", "index": True,
+        "jsonld": [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": items}]})
+
+
+def collections_block() -> str:
+    return ('<h2 style="margin:16px 4px 8px">Подборки</h2><div class=chips>'
+            + "".join(f'<a class=chip href="/recipes/{c[0]}">{E(c[1])}</a>' for c in COLLECTIONS
+                      if len(collection_recipes(c[0])) >= 3) + '</div>')
+
+
+# ------------------------------------------------------------------ «Поделиться меню» (/m/<token>)
+def share_snapshot(st: dict) -> dict:
+    p, c = st["plan"], cfg_of(st)
+    keep = ("slots", "store", "food_total", "pay_total", "food_budget", "cook_days", "alt_map", "created", "other")
+    return {"plan": {k: p.get(k) for k in keep}, "adults": int(c["adults"]), "kids": int(c["kids"]),
+            "start_day": int(c["start_day"]), "days": len({d for d, _, _ in p["slots"]})}
+
+
+def shared_menu_page(token: str, data: dict, just_shared: bool = False) -> bytes:
+    p = data["plan"]
+    fam = f'{data["adults"]} взр.' + (f' + {data["kids"]} дет.' if data["kids"] else "")
+    store = planner.STORE_NAMES[p["store"]]
+    title = f'Меню на {"неделю" if data["days"] >= 7 else plural(data["days"], "день", "дня", "дней")} · {planner.rub(p["food_total"])}'
+    dishes = planner.dishes_summary([tuple(x) for x in p["slots"]], p.get("cook_days"))
+    mains = [planner.dish_name(planner.REC[k], p.get("alt_map")) for k, _, _ in dishes if planner.REC[k]["meal"] != "breakfast"]
+    url = abs_url(f"/m/{token}")
+    share = ""
+    if just_shared:
+        txt = f"{title} на {fam}: {', '.join(mains[:4]).lower()}…"
+        share = (f'<div class="card tint"><b>Ссылка на меню готова</b><p class="muted small" style="margin:4px 0 8px">'
+                 f'Кто откроет ссылку, увидит меню и рецепты, но не сможет его поменять.</p>'
+                 f'<div class=row style="gap:8px"><a class=btn style="flex:1;margin:0;background:#2AABEE" target=_blank '
+                 f'rel="noopener noreferrer" href="https://t.me/share/url?url={quote(url)}&text={quote(txt)}">Telegram</a>'
+                 f'<a class=btn style="flex:1;margin:0;background:#25D366" target=_blank rel="noopener noreferrer" '
+                 f'href="https://wa.me/?text={quote(txt + " " + url)}">WhatsApp</a></div>'
+                 f'<button class=sec type=button id=cp data-u="{E(url)}">Скопировать ссылку</button></div>'
+                 '<script>document.getElementById("cp").addEventListener("click",async e=>{try{await navigator.clipboard'
+                 '.writeText(e.target.dataset.u);e.target.textContent="Ссылка скопирована"}catch(_){}});</script>')
+    body = (SEO_CSS + share + f'<h1>{E(title)}</h1><p class=muted style="margin:-4px 0 12px">{E(fam)} · продукты в '
+            f'{E(store)} · меню от {E(p.get("created") or "")}</p>'
+            + week_table([tuple(x) for x in p["slots"]], data["start_day"], p.get("alt_map"), p.get("cook_days"))
+            + '<div class="card tint"><h2>Хотите такое же меню под свою семью?</h2><p style="margin:0">Парампару подбирает '
+              'завтраки, обеды и ужины под ваш бюджет, даёт рецепты и список покупок там, где дешевле.</p>'
+              '<form method=post action=/start><button>Подобрать своё меню</button></form></div>')
+    meta = {"title": f"{title} — {fam} | Парампару", "description": "Обеды и ужины: " + ", ".join(mains).lower() + ".",
+            "index": False}
+    out = page(title, body, "recipes", meta).decode()
+    # превью в мессенджерах — даже для страницы без индексации
+    og = (f'<meta property="og:title" content="{E(title + " — " + fam, quote=True)}">'
+          f'<meta property="og:description" content="{E(meta["description"], quote=True)}">'
+          f'<meta property="og:image" content="{E(abs_url("/icon-512.png"))}"><meta property="og:url" content="{E(url)}">')
+    return out.replace("<meta name=robots content=noindex>", "<meta name=robots content=noindex>" + og, 1).encode()
 
 # ------------------------------------------------------------------ вход, профиль, политика
 def login_form(email: str = "", title: str = "Вход по почте", button: str = "Получить код", secondary: bool = False) -> str:
@@ -1229,6 +1528,7 @@ color:var(--dark);display:flex;align-items:center;justify-content:center;font-we
 <h2 style="margin:22px 4px 8px">Что будем готовить</h2>
 <div class="card flat">{pop}</div>
 <a class="btn sec" href="/recipes">Все {len(planner.RECIPES)} рецептов</a>
+<a class="btn sec" href="/menu">Готовые меню на неделю под бюджет</a>
 <div class=card style="margin-top:12px"><h2>Частые вопросы</h2>{faq}</div>
 {login}
 """, "landing", {
@@ -1588,6 +1888,19 @@ class Handler(BaseHTTPRequestHandler):
         user = self.begin()
         if path == "/recipes":
             return self.send(recipes_page())
+        if path.startswith("/recipes/"):
+            body = collection_page(path[9:])
+            return self.send(body) if body else self.send(b"not found", 404)
+        if path == "/menu":
+            return self.send(menus_index_page())
+        if path.startswith("/menu/"):
+            body = budget_menu_page(path[6:])
+            return self.send(body) if body else self.send(b"not found", 404)
+        if path.startswith("/m/"):
+            data = users.get_share(path[3:])
+            if not data:
+                return self.send(b"not found", 404)
+            return self.send(shared_menu_page(path[3:], data, "new=1" in self.path.partition("?")[2]))
         if not user:
             if path == "/":
                 return self.send(landing_page(self.env))
@@ -1648,13 +1961,28 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0) or 0)
         path = self.path.split("?")[0]
         if path == "/start":
-            if self.begin():
-                return self.redirect("/setup")
-            try:
-                gid, gtok = users.create_guest(self.env, self.ip())
-            except users.AuthError as e:
-                return self.send(landing_page(self.env, str(e)))
-            return self.redirect("/setup", cookie=self.session_cookie(gtok, users.GUEST_TTL, "gid"))
+            form = parse_qs(self.rfile.read(min(n, 2_000)).decode(errors="ignore"))
+            src = seo_menus.load()["menus"].get(form.get("from", [""])[0])
+            user = self.begin()
+            cookie = None
+            if not user:
+                try:
+                    gid, gtok = users.create_guest(self.env, self.ip())
+                except users.AuthError as e:
+                    return self.send(landing_page(self.env, str(e)))
+                cookie = self.session_cookie(gtok, users.GUEST_TTL, "gid")
+                user = {"id": gid}
+            if not src:
+                return self.redirect("/setup", cookie=cookie)
+            with user_lock(user["id"]):            # «Взять это меню»: готовое меню становится своим
+                st = users.load_state(user["id"])
+                c = src["cfg"]
+                st["cfg"] = {**st.get("cfg", {}), **{k: c[k] for k in ("adults", "kids", "days", "start_day", "lunch",
+                                                                         "budget", "reserve", "tier", "cooks")},
+                             "budget_week": c["budget"], "reserve_week": 0}
+                st["plan"] = {**src["plan"], "created": now_msk().strftime("%d.%m %H:%M"), "tier": c["tier"]}
+                users.save_state(user["id"], st)
+            return self.redirect("/", cookie=cookie)
         if path in ("/login", "/verify"):
             form = parse_qs(self.rfile.read(min(n, 10_000)).decode(errors="ignore"))
             get = lambda k: form.get(k, [""])[0]
@@ -1800,6 +2128,14 @@ class Handler(BaseHTTPRequestHandler):
                     if key in planner.REC:
                         for e in PHOTO_TYPES:
                             (user_photo_dir() / f"{key}.{e}").unlink(missing_ok=True)
+                elif path == "/share":
+                    if not st.get("plan"):
+                        raise planner.PlanError("Сначала подберите меню.")
+                    sh = st.get("share") or {}
+                    if sh.get("created") != st["plan"].get("created") or not users.get_share(sh.get("token", "")):
+                        sh = {"created": st["plan"].get("created"), "token": users.create_share(uid, share_snapshot(st))}
+                        st["share"] = sh
+                    back = f'/m/{sh["token"]}?new=1'
                 elif path == "/store":
                     back = "/list"
                     if st.get("plan"):
@@ -1876,6 +2212,7 @@ def main():
     port = int(env.get("WEB_PORT", 8080))
     host = env.get("WEB_HOST", "127.0.0.1")
     users.db()
+    threading.Thread(target=seo_refresher, daemon=True, name="seo-menus").start()
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
     log.info("Сервис запущен на %s:%s", host, port)

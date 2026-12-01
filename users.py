@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS guests(id INTEGER PRIMARY KEY, token_hash TEXT UNIQUE
                                   last_seen REAL NOT NULL, state TEXT NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS events(kind TEXT NOT NULL, subject TEXT NOT NULL, ts REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS events_idx ON events(kind, subject, ts);
+CREATE TABLE IF NOT EXISTS shares(token TEXT PRIMARY KEY, owner INTEGER NOT NULL, created REAL NOT NULL,
+                                  data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS shares_owner ON shares(owner);
 """
 
 # лимиты: (вид события, окно в секундах, максимум)
@@ -201,6 +204,7 @@ def csrf(env: dict, token: str) -> str:
 
 def delete_user(uid: int) -> None:
     con = db()
+    con.execute("DELETE FROM shares WHERE owner=?", (uid,))
     con.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
     con.execute("DELETE FROM users WHERE id=?", (uid,))
 
@@ -230,6 +234,7 @@ def guest_id(env: dict, token: str | None) -> int | None:
 
 
 def delete_guest(gid: int) -> None:
+    db().execute("DELETE FROM shares WHERE owner=?", (gid,))
     db().execute("DELETE FROM guests WHERE id=?", (-gid,))
 
 
@@ -242,7 +247,24 @@ def adopt_guest(gid: int, uid: int) -> None:
         if not u.get("plan") or g.get("plan"):
             u.update({k: v for k, v in g.items() if k in ("cfg", "seed", "plan", "photo_idx")})
             save_state(uid, u)
+    db().execute("UPDATE shares SET owner=? WHERE owner=?", (uid, gid))   # ссылки «Поделиться» продолжают работать
     delete_guest(gid)
+
+
+# ------------------------------------------------------------------ «Поделиться меню»
+# Снимок меню (блюда по дням, магазин, суммы) без почты и других данных о человеке — по публичной ссылке /m/<token>.
+def create_share(owner: int, data: dict) -> str:
+    token = secrets.token_urlsafe(8)
+    db().execute("INSERT INTO shares(token, owner, created, data) VALUES (?,?,?,?)",
+                 (token, owner, time.time(), json.dumps(data, ensure_ascii=False)))
+    return token
+
+
+def get_share(token: str) -> dict | None:
+    if not token or len(token) > 20:
+        return None
+    row = db().execute("SELECT data FROM shares WHERE token=?", (token,)).fetchone()
+    return json.loads(row[0]) if row else None
 
 
 # ------------------------------------------------------------------ состояние пользователя
