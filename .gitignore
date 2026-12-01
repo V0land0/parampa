@@ -1,0 +1,24 @@
+# секреты и данные — только на сервере, не в репозитории
+.env
+*.db
+*.db-journal
+*.log
+best_prices.csv
+photos/
+cache/
+backups/
+venv/
+__pycache__/
+*.pyc
+*.tar.gz
+# данные и временные файлы
+backup/
+*.db-shm
+*.db-wal
+*.gz
+web_state*
+*.b64
+report.json
+screens/
+*.html
+why*.txt
