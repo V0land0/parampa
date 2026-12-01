@@ -316,10 +316,10 @@ def page(title: str, body: str, tab: str, meta: dict | None = None) -> bytes:
                     f'<meta property="og:image" content="{E(abs_url(meta.get("image") or "/icon-512.png"))}">')
         if meta.get("description"):
             head.append(f'<meta property="og:description" content="{E(meta["description"], quote=True)}">')
-        if SEO["yandex"]:
-            head.append(f'<meta name=yandex-verification content="{E(SEO["yandex"], quote=True)}">')
-        if SEO["google"]:
-            head.append(f'<meta name=google-site-verification content="{E(SEO["google"], quote=True)}">')
+        for code in filter(None, (c.strip() for c in SEO["yandex"].split(","))):
+            head.append(f'<meta name=yandex-verification content="{E(code, quote=True)}">')
+        for code in filter(None, (c.strip() for c in SEO["google"].split(","))):
+            head.append(f'<meta name=google-site-verification content="{E(code, quote=True)}">')
         for obj in meta.get("jsonld") or ():
             head.append('<script type="application/ld+json">'
                         + json.dumps(obj, ensure_ascii=False).replace("</", "<\\/") + "</script>")
@@ -1547,7 +1547,21 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     # --- GET
+    def www_redirect(self) -> bool:
+        """www.parampa.ru → parampa.ru навсегда (301): один адрес сайта для поисковиков, без дублей."""
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(",")[0].strip().lower()
+        if not host.startswith("www."):
+            return False
+        self.send_response(301)
+        self.send_header("Location", SEO["site"] + self.path)
+        self.send_header("Content-Length", "0")
+        self.head_common()
+        self.end_headers()
+        return True
+
     def do_GET(self):
+        if self.www_redirect():
+            return
         path = self.path.split("?")[0]
         if path.startswith("/art/") and path.endswith(".svg"):
             key = path[5:-4]
@@ -1627,6 +1641,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- POST
     def do_POST(self):
+        if self.www_redirect():
+            return
         if not self.same_origin():
             return self.send(b"bad origin", 403)
         n = int(self.headers.get("Content-Length", 0) or 0)
