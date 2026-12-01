@@ -261,6 +261,63 @@ border-radius:14px;background:#fff;color:var(--ink);border:1px solid var(--line)
 div.shop.on{border:2px solid var(--acc);background:var(--tint);padding:9px 11px}
 .cand{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--soft);cursor:pointer}
 .cand input{width:22px;height:22px;flex:none;accent-color:var(--acc);margin:0}.cand .t{flex:1;min-width:0;font-size:15px}
+/* шапка с логотипом — только на широком экране */
+.dtop,.desk{display:none}
+.logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:800 21px Manrope,system-ui,sans-serif;letter-spacing:-.01em}
+.logo svg{width:34px;height:34px;flex:none}
+@media(min-width:1024px){
+.mob{display:none!important}.desk{display:block}
+.dtop{display:block;position:sticky;top:0;z-index:5;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line)}
+.dtop>div{max-width:1280px;margin:0 auto;padding:0 32px;min-height:72px;display:flex;align-items:center;gap:32px}
+.dtop nav{display:flex;gap:4px}.dtop nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;padding:8px 14px;border-radius:10px}
+.dtop nav a:hover{background:var(--soft);color:var(--ink)}.dtop nav a.on{background:var(--tint);color:var(--dark)}
+.dtop .r{margin-left:auto;display:flex;align-items:center;gap:12px}.dtop .r form{margin:0}
+.dtop .btn,.dtop button{margin:0;min-height:44px;width:auto;font-size:15px;border-radius:12px;padding:0 18px}
+.dtop .pill{text-decoration:none;padding:6px 12px;font-size:14px}
+.bnav,.pubhead{display:none}body.nav main{padding-bottom:24px}
+main{max-width:760px;padding:28px 32px 32px}body.wide main{max-width:1280px}
+h1{font-size:32px}
+.btn:hover,button:hover{filter:brightness(.94)}
+/* неделя */
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
+.dside{position:sticky;top:96px}.dside .btn,.dside button{margin-top:8px}
+.wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.wk7 .dh{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;font:800 15px Manrope,system-ui,sans-serif;text-decoration:none;color:var(--ink)}
+.wk7 .dh i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.wk7 .col{display:flex;flex-direction:column;gap:8px;border-radius:16px}
+.wk7 .col.on{background:var(--tint);padding:6px;margin:-6px}.wk7 .col.on .dh{color:var(--dark)}
+.wk7 a.c{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;text-decoration:none;color:var(--ink);min-height:150px}
+.wk7 a.c:hover{border-color:var(--acc)}
+.wk7 .c .ph{width:100%;height:64px;border-radius:10px}
+.wk7 .c .k{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
+.wk7 .c b{font-size:13px;line-height:1.25;font-weight:600}.wk7 .c .tag{align-self:flex-start;font-size:11px}
+.cook div+div{border-top:1px solid var(--soft);margin-top:8px;padding-top:8px}
+/* покупки */
+.lgrid{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;grid-template-rows:auto auto 1fr;gap:0 28px;
+grid-template-areas:"shop items sum" "shop items send" "shop items .";align-items:start}
+.lsum{grid-area:sum}.lshop{grid-area:shop}.litems{grid-area:items}.lsend{grid-area:send}
+.lshop,.lsum{position:sticky;top:96px}.lshop .shops{grid-template-columns:1fr}.lshop h2{margin-top:0!important}
+.litems .grp:first-child{margin-top:0}
+/* рецепт */
+.rgrid{display:grid;grid-template-columns:440px minmax(0,1fr);gap:0 32px;grid-template-areas:"hero head" "ings steps" "rest rest";align-items:start}
+.rhero{grid-area:hero}.rhead{grid-area:head}.rings{grid-area:ings}.rsteps{grid-area:steps}.rrest{grid-area:rest}
+.rhead h1{font-size:36px;margin-top:0}
+/* главная */
+.lhero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;margin:24px 0 32px}
+.lhero h1{font-size:50px;line-height:1.05;letter-spacing:-.02em}.lhero p.lead{font-size:19px!important}
+.lhero .btn,.lhero button{width:auto;padding:0 32px;min-height:58px;font-size:17px}.lhero form{display:inline-block}
+.gains{grid-template-columns:repeat(4,1fr)!important;gap:16px!important}.gains div{padding:18px!important}
+.popg{display:grid;grid-template-columns:1fr 1fr;padding:4px}.popg .meal{border-top:0!important}
+.lmore{display:flex;gap:12px}.lmore .btn{width:auto;flex:1}
+.lhero h1{font-size:50px!important}
+.dside .guest .row{flex-direction:column;align-items:stretch}.dside .guest .btn{width:100%}
+}
+@media(min-width:1024px) and (max-width:1279px){
+.dgrid{grid-template-columns:1fr}.dside{position:static;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+.dside>*{margin-top:0}.wk7 .c .ph{height:52px}
+.lgrid{grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"shop sum" "shop items" "shop send"}
+.lsum{position:static}.rgrid{grid-template-columns:360px minmax(0,1fr)}
+}
 """
 
 ICONS = {
@@ -286,7 +343,28 @@ def abs_url(path: str) -> str:
     return SEO["site"] + path
 
 
-def page(title: str, body: str, tab: str, meta: dict | None = None) -> bytes:
+LOGO_SVG = ('<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#1F6B4A"/>'
+            '<path d="M18 50V16h28v34" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>'
+            '<circle cx="50" cy="14" r="6" fill="#E8833A"/></svg>')
+
+
+def desk_header(tab: str, uid, plan: dict | None) -> str:
+    """Шапка для широкого экрана: логотип, разделы и сумма (или кнопка «Подобрать меню»)."""
+    logo = f'<a class=logo href="/">{LOGO_SVG}Парампару</a>'
+    if uid and plan:
+        links = NAV
+        right = (f'<a class=pill href="/list">{E(planner.STORE_NAMES.get(plan.get("store"), ""))} · '
+                 f'{planner.rub(plan.get("pay_total", 0))}</a>')
+    else:
+        links = [("recipes", "/recipes", "Рецепты"), ("menus", "/menu", "Меню по бюджету")]
+        right = ('<a class=btn href="/setup">Настроить меню</a>' if uid else
+                 '<form method=post action=/start><button>Подобрать меню</button></form>')
+    nav = "".join(f'<a href="{href}" class="{"on" if k == tab else ""}"{" aria-current=page" if k == tab else ""}>{name}</a>'
+                  for k, href, name in links)
+    return f'<header class=dtop><div>{logo}<nav aria-label="Разделы">{nav}</nav><div class=r>{right}</div></div></header>'
+
+
+def page(title: str, body: str, tab: str, meta: dict | None = None, wide: bool = False) -> bytes:
     """meta: title (полный заголовок), description, canonical (путь), index (можно индексировать),
     image (путь картинки для соцсетей), jsonld (список объектов schema.org)."""
     meta = meta or {}
@@ -329,7 +407,9 @@ def page(title: str, body: str, tab: str, meta: dict | None = None) -> bytes:
     return (f"<!doctype html><html lang=ru><head><meta charset=utf-8>"
             f"<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
             f"<meta name=theme-color content='#F6F3EC'>{HEAD_ICONS}{''.join(head)}"
-            f"<style>{CSS}</style></head><body class='{'nav' if nav else ''}'><main>{pubhead}{body}{foot}</main>{nav}</body></html>").encode()
+            f"<style>{CSS}</style></head><body class='{'nav' if nav else ''}{' wide' if wide else ''}'>"
+            f"{desk_header(tab, uid, (getattr(_req, 'st', None) or {}).get('plan'))}"
+            f"<main>{pubhead}{body}{foot}</main>{nav}</body></html>").encode()
 
 
 def csrf_token(env: dict) -> str:
@@ -698,9 +778,50 @@ def menu_page(st: dict, env: dict, error: str = "", day: int | None = None) -> b
                f'<a class="btn sec" href="/dishes">Все блюда и замены</a>'
                f'<form method=post action=/share>{hidden_t()}<button class=sec>Поделиться меню</button></form>')
     out.append(kbju_block(p, c))
-    out.append(f'<p class="muted small" style="text-align:center">★ — любят дети · цены от '
-               f'{E(collected_label())} · меню от {E(p["created"])}</p>')
-    return page("Неделя", "".join(out), "week")
+    foot = (f'<p class="muted small" style="text-align:center">★ — любят дети · цены от '
+            f'{E(collected_label())} · меню от {E(p["created"])}</p>')
+    mob = "".join(out)
+    # широкий экран: вся неделя сеткой и боковая колонка
+    order = {"breakfast": 0, "lunch": 1, "dinner": 2}
+    cols = []
+    for d in days:
+        cells = []
+        for dd, m, k in sorted((x for x in slots if x[0] == d), key=lambda x: order[x[1]]):
+            r = planner.REC[k]
+            tag = ('<span class=tag>Готовим</span>' if (dd, m) in cooks and (m == "breakfast" or not cdays or d in cdays)
+                   else "")
+            cells.append(f'<a class=c href="/recipe/{E(k)}">{thumb(k)}<span class=k>{planner.MEAL_NAMES[m]}</span>'
+                         f'<b>{E(dname(r))}{fav(r)}</b>{tag}</a>')
+        lab = planner.day_label(c, d)
+        cols.append(f'<div class="col{" on" if d == today else ""}"><a class=dh href="/?d={d}"'
+                    f'{" aria-current=date" if d == today else ""}>{E(lab)}{"<i title=&quot;День готовки&quot;></i>" if is_cook(d) else ""}</a>'
+                    f'{"".join(cells)}</div>')
+    cook_card = ""
+    if cdays:
+        parts = []
+        for bi, cd in enumerate(cdays):
+            bdays = [d for d in days if planner.block_of(d, cdays) == bi]
+            ks = []
+            for _, m, k in sorted((x for x in slots if x[1] != "breakfast" and x[0] in bdays),
+                                  key=lambda x: (x[0], order[x[1]])):
+                if k not in ks:
+                    ks.append(k)
+            mins = sum(planner.REC[k]["minutes"] for k in ks)
+            parts.append(f'<div><b>{E(planner.day_label(c, cd))}</b> — на {plural(len(bdays), "день", "дня", "дней")}, '
+                         f'около {mins // 60} ч {mins % 60:02d} мин<div class="muted small">'
+                         f'{E(", ".join(dname(planner.REC[k]) for k in ks))}</div></div>')
+        cook_card = (f'<div class="card cook"><h2>Дни готовки</h2>{"".join(parts)}'
+                     f'<div class="muted small" style="margin-top:8px">Завтраки — каждый день, они быстрые. '
+                     f'Готовое храните в холодильнике.</div></div>')
+    desk = (f'<div class="desk"><div class=dgrid><div><div class=row style="align-items:baseline">'
+            f'<h1>Меню на неделю</h1><span class="muted small">Нажмите на блюдо — откроется рецепт</span></div>'
+            f'{err_card(error)}<div class=wk7>{"".join(cols)}</div>'
+            f'{foot}</div><aside class=dside>{budget_card(p, c)}{guest_banner()}{cook_card}'
+            f'<a class="btn" href="/list">Список покупок · {planner.rub(p["pay_total"])}</a>'
+            f'<a class="btn sec" href="/dishes">Все блюда и замены</a>'
+            f'<form method=post action=/share>{hidden_t()}<button class=sec>Поделиться меню</button></form>'
+            f'{kbju_block(p, c)}</aside></div></div>')
+    return page("Неделя", f'<div class=mob>{mob}{foot}</div>{desk}', "week", wide=True)
 
 
 # ------------------------------------------------------------------ Блюда
@@ -882,11 +1003,11 @@ def list_page(st: dict, env: dict, error: str = "") -> bytes:
                 f'{ext_link(l["url"], "Открыть в магазине: " + l["sku_name"])}</div>')
 
     out = ['<h1>Покупки</h1>', err_card(error),
-           f'<div class=card><div class=row><span class=muted style="font-weight:600">{E(store)} · {plural(len(buy), "товар", "товара", "товаров")}</span>'
+           f'<div class=lgrid><div class=lsum><div class=card><div class=row><span class=muted style="font-weight:600">{E(store)} · {plural(len(buy), "товар", "товара", "товаров")}</span>'
            f'<span class="muted small" id=prog></span></div><div style="margin-top:6px"><span class=big>{planner.rub(p["pay_total"])}</span>'
            f'<span class=muted> к оплате</span></div><div class=bar><i id=pbar style="width:0"></i></div>'
-           f'<div class=muted>В меню уйдёт {planner.rub(p["food_total"])} — остальное останется в запасе.</div></div>',
-           store_picker(p)]
+           f'<div class=muted>В меню уйдёт {planner.rub(p["food_total"])} — остальное останется в запасе.</div></div></div>',
+           f'<div class=lshop>{store_picker(p)}</div><div class=litems>']
     for g in sorted(groups, key=lambda g: (not g.startswith("Купить в"), order.index(g) if g in order else 0)):
         items = groups[g]
         out.append(f'<div class=grp><h2>{E(g)}</h2><span class="muted small">{planner.rub(sum(l["pay"] for l in items))}</span></div>'
@@ -895,14 +1016,14 @@ def list_page(st: dict, env: dict, error: str = "") -> bytes:
         out.append(f'<details class=card><summary>Если закончилось · {len(pantry)}</summary>'
                    f'<p class="muted small" style="margin:0 0 6px">Обычно есть дома: соль, масло, мука. В сумму не входит.</p>'
                    f'<div>{"".join(row(l) for l in pantry)}</div></details>')
-    out.append('<div class=row style="gap:8px;margin-top:10px">'
+    out.append('</div><div class=lsend><div class=row style="gap:8px;margin-top:10px">'
                '<a id=tg class="btn" style="flex:1;margin:0;background:#2AABEE" href="https://t.me/share/url" '
                'target=_blank rel="noopener noreferrer">Telegram</a>'
                '<a id=wa class="btn" style="flex:1;margin:0;background:#25D366" href="https://wa.me/" '
                'target=_blank rel="noopener noreferrer">WhatsApp</a></div>'
                '<button id=share class=sec type=button>Скопировать список</button>'
                '<p class="muted small" style="margin:8px 4px">Нажмите на товар, чтобы выбрать другой, ↗ — открыть его '
-               'на сайте магазина. Галочки сохраняются на этом устройстве. Фото товаров — с сайтов магазинов.</p>')
+               'на сайте магазина. Галочки сохраняются на этом устройстве. Фото товаров — с сайтов магазинов.</p></div></div>')
     out.append(f"""<script>
 const K={json.dumps(key)};let s={{}};try{{s=JSON.parse(localStorage.getItem(K)||'{{}}')}}catch(e){{}}
 const all=[...document.querySelectorAll('.item')],buy=all.filter(el=>!el.closest('details.card'));
@@ -920,7 +1041,7 @@ document.getElementById('share').addEventListener('click',async()=>{{
 try{{await navigator.clipboard.writeText(listText());document.getElementById('share').textContent='Список скопирован'}}
 catch(e){{if(navigator.share)try{{await navigator.share({{text:listText()}})}}catch(e){{}}}}}});
 </script>""")
-    return page("Покупки", "".join(out), "list")
+    return page("Покупки", "".join(out), "list", wide=True)
 
 
 def item_page(st: dict, env: dict, key: str) -> bytes:
@@ -1013,24 +1134,24 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
                   f'{"На 1 приём" if n == 1 else "На " + plural(n, "приём", "приёма", "приёмов")}</a>' for n in (1, batch_n))
     meal_name = "Завтрак" if r["meal"] == "breakfast" else "Обед или ужин"
     out = [back_link(backto, "Все рецепты" if backto == "/recipes" else "Назад"), err_card(error),
-           f'<div class=hero><img src="{img_url(key)}" alt="{E(dname(r))}"></div>{credit}',
-           f'<h1>{E(dname(r))}{fav(r)}</h1>',
+           f'<div class=rgrid><div class=rhero><div class=hero><img src="{img_url(key)}" alt="{E(dname(r))}"></div>{credit}</div>',
+           f'<div class=rhead><h1>{E(dname(r))}{fav(r)}</h1>',
            f'<div class=facts><span>{r["minutes"]} мин</span><span>{meal_name}</span><span>{E(family_label(c))}</span>'
            f'{f"<span>≈ {planner.rub(cost * meals)}</span>" if cost else ""}</div>',
            f'<div class=seg>{seg}</div>',
            f'<div class="card tint"><div class=row><span>Выход готового блюда</span><b style="font-size:20px">{kg(t["yield"])}</b></div>'
            f'<div class="muted small" style="margin-top:4px">Примерно, зависит от продуктов и плиты. Порция взрослого ≈ '
-           f'{kc:.0f} ккал · Б {pr:.0f} · Ж {fa:.0f} · У {ca:.0f} г.</div></div>',
-           f'<div class=card><h2>Продукты</h2><ul class=ings>{ings}</ul>'
-           f'<div class="muted small" style="margin-top:6px">Соль, перец и зелень — по вкусу.</div></div>',
-           f'<div class=card><h2>Как готовить</h2>{steps}{subs_note}</div>']
+           f'{kc:.0f} ккал · Б {pr:.0f} · Ж {fa:.0f} · У {ca:.0f} г.</div></div></div>',
+           f'<div class=rings><div class=card><h2>Продукты</h2><ul class=ings>{ings}</ul>'
+           f'<div class="muted small" style="margin-top:6px">Соль, перец и зелень — по вкусу.</div></div></div>',
+           f'<div class=rsteps><div class=card><h2>Как готовить</h2>{steps}{subs_note}</div></div><div class=rrest>']
     seo = recipe_meta(r, t, kc, pr, fa, ca, key)
     if anon:
         out.append('<div class="card tint"><h2>Меню на неделю с этим блюдом</h2><p style="margin:0">Подберём завтраки, '
                    'обеды и ужины под ваш бюджет, рассчитаем продукты на семью и найдём магазин, где список '
                    'покупок дешевле.</p><form method=post action=/start><button>Подобрать меню</button></form></div>')
         out.append(similar_block(r))
-        return page(dname(r), "".join(out), "recipes", seo)
+        return page(dname(r), "".join(out) + "</div></div>", "recipes", seo, wide=True)
     photo = ("" if own else
              f'<form method=post action="/photo/{E(key)}/next">{hidden_t()}'
              f'<button class=sec>{"Другое фото" if cr else "Найти фото в интернете"}</button></form>')
@@ -1045,7 +1166,7 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
             photo += (f'<form method=post action="/photo/{E(key)}/delete">{hidden_t()}'
                       f'<button class="sec danger">Убрать своё фото</button></form>')
     out.append(f'<details class=card><summary>Фото блюда</summary>{photo}</details>')
-    return page(dname(r), "".join(out), "dishes", seo)
+    return page(dname(r), "".join(out) + "</div></div>", "dishes", seo, wide=True)
 
 
 # ------------------------------------------------------------------ публичные страницы для поиска
@@ -1514,24 +1635,25 @@ color:var(--dark);display:flex;align-items:center;justify-content:center;font-we
 .gains div{{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px}}
 .gains b{{display:block;font:800 18px Manrope,system-ui,sans-serif;color:var(--acc)}}
 .faq{{border-top:1px solid var(--soft)}}.faq summary{{font-weight:600}}</style>
-<div style="font-weight:800;margin:6px 0 18px;color:var(--acc)">{site}</div>
+<div class=mob style="margin:6px 0 18px"><span class=logo>{LOGO_SVG}{site}</span></div>
+<div class=lhero><div>
 <h1 style="font-size:30px">Меню на неделю для семьи под ваш бюджет</h1>
-<p class=muted style="font-size:16px;margin:-4px 0 16px">Перестаньте каждый вечер думать, что приготовить, и переплачивать
+<p class="muted lead" style="font-size:16px;margin:-4px 0 16px">Перестаньте каждый вечер думать, что приготовить, и переплачивать
 в магазине: составим меню для всей семьи, дадим рецепты и список покупок там, где дешевле.</p>
 {cta}
-<p class="muted small" style="text-align:center;margin:8px 0 20px">Бесплатно и без регистрации · займёт около минуты</p>
-{err_card(error)}
+<p class="muted small" style="margin:10px 0 20px">Бесплатно и без регистрации · займёт около минуты</p>
+{err_card(error)}</div>
+<div class=card><h2>Как это работает</h2>{how}</div></div>
 <div class=gains><div><b>2 раза</b>в неделю готовка обедов и ужинов</div><div><b>4 магазина</b>сравниваем цены каждое утро</div>
 <div><b>100+ блюд</b>семейные рецепты с граммовками</div><div><b>Под бюджет</b>дорогое заменим, если не укладываемся</div></div>
-<div class=card><h2>Как это работает</h2>{how}</div>
-{cta}
+<div class=mob>{cta}</div>
 <h2 style="margin:22px 4px 8px">Что будем готовить</h2>
-<div class="card flat">{pop}</div>
-<a class="btn sec" href="/recipes">Все {len(planner.RECIPES)} рецептов</a>
-<a class="btn sec" href="/menu">Готовые меню на неделю под бюджет</a>
+<div class="card flat popg">{pop}</div>
+<div class=lmore><a class="btn sec" href="/recipes">Все {len(planner.RECIPES)} рецептов</a>
+<a class="btn sec" href="/menu">Готовые меню на неделю под бюджет</a></div>
 <div class=card style="margin-top:12px"><h2>Частые вопросы</h2>{faq}</div>
 {login}
-""", "landing", {
+""", "landing", wide=True, meta={
         "title": "Меню на неделю для семьи под бюджет — рецепты и список покупок | Парампару",
         "description": "Бесплатно составим меню на неделю для семьи под ваш бюджет: завтраки, обеды и ужины с рецептами, "
                        "список продуктов и магазин, где он дешевле — Магнит, ВкусВилл, Глобус или METRO.",
