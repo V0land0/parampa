@@ -248,6 +248,8 @@ details[open]>summary:after{transform:rotate(-90deg)}
 .chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}.chk input{width:22px;height:22px;flex:none;accent-color:var(--acc);margin:0}
 input[type=file]{padding:10px 0;border:0;min-height:0}
 footer{margin:24px 0 8px;text-align:center;font-size:13px}
+.pubhead{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin:-4px 0 8px}
+.pubhead a{font-weight:700;text-decoration:none}.pubhead .brand{font-weight:800;color:var(--acc)}
 .ph.s{width:48px;height:48px;border-radius:10px;background:#fff;border:1px solid var(--soft)}.ph.s img{object-fit:contain}
 .ph.auto{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--acc);background:var(--tint)}
 .ext{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:44px;color:var(--acc);text-decoration:none;font-size:20px;font-weight:700}
@@ -275,7 +277,18 @@ const v=Math.max(+i.min,Math.min(+i.max,(+i.value||0)+(+b.dataset.d)));i.value=v
 </script>"""
 
 
-def page(title: str, body: str, tab: str) -> bytes:
+SEO = {"site": "https://parampa.ru", "yandex": "", "google": ""}   # заполняется в main() из .env
+PUBLIC_TABS = ("landing", "recipes", "privacy")
+
+
+def abs_url(path: str) -> str:
+    return SEO["site"] + path
+
+
+def page(title: str, body: str, tab: str, meta: dict | None = None) -> bytes:
+    """meta: title (полный заголовок), description, canonical (путь), index (можно индексировать),
+    image (путь картинки для соцсетей), jsonld (список объектов schema.org)."""
+    meta = meta or {}
     uid = getattr(_req, "uid", None)
     has_plan = bool((getattr(_req, "st", None) or {}).get("plan"))
     nav = ""
@@ -284,11 +297,38 @@ def page(title: str, body: str, tab: str) -> bytes:
             f'<a href="{href}" class="{"on" if k == tab else ""}"{" aria-current=page" if k == tab else ""}>'
             f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
             f'stroke-linejoin="round" aria-hidden="true">{ICONS[k]}</svg>{name}</a>' for k, href, name in NAV) + "</div></nav>"
-    foot = '<footer class=muted><a href="/privacy">Политика конфиденциальности</a></footer>' if not nav else ""
+    pubhead = ""
+    if not nav and tab in PUBLIC_TABS and tab != "landing":
+        pubhead = ('<div class=pubhead><a href="/" class=brand>Парампару</a>'
+                   '<a href="/recipes">Рецепты</a></div>')
+    foot = ('<footer class=muted><a href="/recipes">Рецепты</a> · <a href="/privacy">Политика конфиденциальности</a></footer>'
+            if not nav else "")
+    full = meta.get("title") or (title if title == "Парампару" else f"{title} · Парампару")
+    head = [f"<title>{E(full)}</title>"]
+    if meta.get("description"):
+        head.append(f'<meta name=description content="{E(meta["description"], quote=True)}">')
+    if meta.get("index"):
+        if meta.get("canonical"):
+            head.append(f'<link rel=canonical href="{E(abs_url(meta["canonical"]))}">')
+        head.append(f'<meta property="og:type" content="website"><meta property="og:locale" content="ru_RU">'
+                    f'<meta property="og:site_name" content="Парампару"><meta property="og:title" content="{E(full, quote=True)}">'
+                    f'<meta property="og:url" content="{E(abs_url(meta.get("canonical") or "/"))}">'
+                    f'<meta property="og:image" content="{E(abs_url(meta.get("image") or "/icon-512.png"))}">')
+        if meta.get("description"):
+            head.append(f'<meta property="og:description" content="{E(meta["description"], quote=True)}">')
+        if SEO["yandex"]:
+            head.append(f'<meta name=yandex-verification content="{E(SEO["yandex"], quote=True)}">')
+        if SEO["google"]:
+            head.append(f'<meta name=google-site-verification content="{E(SEO["google"], quote=True)}">')
+        for obj in meta.get("jsonld") or ():
+            head.append('<script type="application/ld+json">'
+                        + json.dumps(obj, ensure_ascii=False).replace("</", "<\\/") + "</script>")
+    else:
+        head.append("<meta name=robots content=noindex>")      # личные страницы приложения не нужны в поиске
     return (f"<!doctype html><html lang=ru><head><meta charset=utf-8>"
             f"<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
-            f"<meta name=theme-color content='#F6F3EC'>{HEAD_ICONS}<title>{E(title)}{'' if title == 'Парампару' else ' · Парампару'}</title>"
-            f"<style>{CSS}</style></head><body class='{'nav' if nav else ''}'><main>{body}{foot}</main>{nav}</body></html>").encode()
+            f"<meta name=theme-color content='#F6F3EC'>{HEAD_ICONS}{''.join(head)}"
+            f"<style>{CSS}</style></head><body class='{'nav' if nav else ''}'><main>{pubhead}{body}{foot}</main>{nav}</body></html>").encode()
 
 
 def csrf_token(env: dict) -> str:
@@ -959,8 +999,10 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
               if cr and cr.get("local") else
               f'<div class="muted small" style="margin:0 4px 10px">Фото похожего блюда: {E(cr["author"])}, {E(cr["license"])}, '
               f'<a href="{E(cr["page"])}" target=_blank rel="noopener noreferrer">Wikimedia Commons</a></div>' if cr else "")
+    anon = not getattr(_req, "uid", None)
     in_plan = st.get("plan") and any(k == key for _, _, k in st["plan"]["slots"])
-    backto = f'/dishes?kind={"breakfast" if r["meal"] == "breakfast" else "main"}' if in_plan else "/"
+    backto = (f'/dishes?kind={"breakfast" if r["meal"] == "breakfast" else "main"}' if in_plan
+              else "/recipes" if anon or not st.get("plan") else "/")
     batch_n = meals
     if batch_n == 1 and in_plan and r["meal"] != "breakfast" and st["plan"].get("cook_days"):
         batch_n = sum(1 for _, m, k in st["plan"]["slots"] if k == key and m != "breakfast")   # вся партия
@@ -968,7 +1010,7 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
     seg = "".join(f'<a href="/recipe/{E(key)}?x={n}" class="{"on" if n == meals else ""}">'
                   f'{"На 1 приём" if n == 1 else "На " + plural(n, "приём", "приёма", "приёмов")}</a>' for n in (1, batch_n))
     meal_name = "Завтрак" if r["meal"] == "breakfast" else "Обед или ужин"
-    out = [back_link(backto, "Назад"), err_card(error),
+    out = [back_link(backto, "Все рецепты" if backto == "/recipes" else "Назад"), err_card(error),
            f'<div class=hero><img src="{img_url(key)}" alt="{E(dname(r))}"></div>{credit}',
            f'<h1>{E(dname(r))}{fav(r)}</h1>',
            f'<div class=facts><span>{r["minutes"]} мин</span><span>{meal_name}</span><span>{E(family_label(c))}</span>'
@@ -980,6 +1022,13 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
            f'<div class=card><h2>Продукты</h2><ul class=ings>{ings}</ul>'
            f'<div class="muted small" style="margin-top:6px">Соль, перец и зелень — по вкусу.</div></div>',
            f'<div class=card><h2>Как готовить</h2>{steps}{subs_note}</div>']
+    seo = recipe_meta(r, t, kc, pr, fa, ca, key)
+    if anon:
+        out.append('<div class="card tint"><h2>Меню на неделю с этим блюдом</h2><p style="margin:0">Подберём завтраки, '
+                   'обеды и ужины под ваш бюджет, рассчитаем продукты на семью и найдём магазин, где список '
+                   'покупок дешевле.</p><form method=post action=/start><button>Подобрать меню</button></form></div>')
+        out.append(similar_block(r))
+        return page(dname(r), "".join(out), "recipes", seo)
     photo = ("" if own else
              f'<form method=post action="/photo/{E(key)}/next">{hidden_t()}'
              f'<button class=sec>{"Другое фото" if cr else "Найти фото в интернете"}</button></form>')
@@ -994,7 +1043,133 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
             photo += (f'<form method=post action="/photo/{E(key)}/delete">{hidden_t()}'
                       f'<button class="sec danger">Убрать своё фото</button></form>')
     out.append(f'<details class=card><summary>Фото блюда</summary>{photo}</details>')
-    return page(dname(r), "".join(out), "dishes")
+    return page(dname(r), "".join(out), "dishes", seo)
+
+
+# ------------------------------------------------------------------ публичные страницы для поиска
+RECIPE_SECTIONS = [
+    ("zavtraki", "Завтраки", lambda r: r["meal"] == "breakfast"),
+    ("supy", "Супы", lambda r: "soup" in r["tags"]),
+    ("ryba", "Рыба", lambda r: "fish" in r["tags"]),
+    ("farsh", "Котлеты, тефтели и блюда из фарша", lambda r: r.get("group") == "mince"),
+    ("kurica", "Курица и индейка", lambda r: r.get("group") in ("breast", "thigh", "wings", "turkey")),
+    ("myaso", "Говядина, свинина и печень", lambda r: r.get("group") in ("beef", "pork", "liver")),
+    ("drugoe", "Творог, яйца и другое", lambda r: True),
+]
+
+
+def recipe_section(r: dict) -> tuple[str, str]:
+    for slug, name, test in RECIPE_SECTIONS:
+        if test(r):
+            return slug, name
+    return "drugoe", "Другое"
+
+
+def recipe_meta(r: dict, t: dict, kc, pr, fa, ca, key: str) -> dict:
+    """Заголовок, описание и разметка schema.org/Recipe для поисковиков (рецепт на семью 2 + 2 по умолчанию)."""
+    name = r["name"]
+    main = [n.lower() for _, n, _, _ in t["ings"][:4]]
+    desc = (f"{name}: пошаговый рецепт на семью из 4 человек. Продукты: {', '.join(main)}. "
+            f"{r['minutes']} минут, выход около {kg(t['yield'])}, {kc:.0f} ккал на порцию взрослого.")
+    section = recipe_section(r)[1]
+    ld = {"@context": "https://schema.org", "@type": "Recipe", "name": name, "description": desc,
+          "image": [abs_url(img_url(key))], "recipeCategory": section,
+          "recipeYield": "4 порции", "totalTime": f"PT{r['minutes']}M",
+          "recipeIngredient": [f"{n} — {q}" for _, n, q, _ in t["ings"]],
+          "recipeInstructions": [{"@type": "HowToStep", "text": x} for x in t["steps"]],
+          "nutrition": {"@type": "NutritionInformation", "calories": f"{kc:.0f} ккал",
+                        "proteinContent": f"{pr:.0f} г", "fatContent": f"{fa:.0f} г", "carbohydrateContent": f"{ca:.0f} г"},
+          "author": {"@type": "Organization", "name": "Парампару"}}
+    crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Рецепты", "item": abs_url("/recipes")},
+        {"@type": "ListItem", "position": 2, "name": section,
+         "item": abs_url(f"/recipes#{recipe_section(r)[0]}")},
+        {"@type": "ListItem", "position": 3, "name": name, "item": abs_url(f"/recipe/{key}")}]}
+    return {"title": f"{name} — рецепт на семью с граммовками | Парампару", "description": desc,
+            "canonical": f"/recipe/{key}", "index": True, "image": img_url(key), "jsonld": [ld, crumbs]}
+
+
+def similar_block(r: dict) -> str:
+    slug, name = recipe_section(r)
+    same = [x for x in planner.RECIPES if x["key"] != r["key"] and recipe_section(x)[0] == slug]
+    same = sorted(same, key=lambda x: ("fav" not in x["tags"], x["minutes"]))[:6]
+    if not same:
+        return ""
+    links = "".join(f'<a class=meal href="/recipe/{E(x["key"])}">{thumb(x["key"])}<span class=t><h3>{E(x["name"])}</h3>'
+                    f'<span class="muted small">{x["minutes"]} мин</span></span></a>' for x in same)
+    return (f'<h2 style="margin:18px 4px 8px">Ещё: {E(name.lower())}</h2><div class="card flat">{links}</div>'
+            f'<a class="btn sec" href="/recipes">Все рецепты</a>')
+
+
+def recipes_page() -> bytes:
+    groups: dict[str, list] = {}
+    for r in planner.RECIPES:
+        groups.setdefault(recipe_section(r)[0], []).append(r)
+    toc = "".join(f'<a class=chip href="#{slug}">{E(name)}</a>'
+                  for slug, name, _ in RECIPE_SECTIONS if groups.get(slug))
+    parts = []
+    for slug, name, _ in RECIPE_SECTIONS:
+        rs = sorted(groups.get(slug, []), key=lambda x: ("fav" not in x["tags"], x["name"]))
+        if not rs:
+            continue
+        rows = "".join(f'<a class=meal href="/recipe/{E(x["key"])}">{thumb(x["key"])}<span class=t><h3>{E(x["name"])}'
+                       f'{fav(x)}</h3><span class="muted small">{x["minutes"]} мин</span></span></a>' for x in rs)
+        parts.append(f'<h2 id={slug} style="margin:20px 4px 8px">{E(name)} <span class="muted small">{len(rs)}</span></h2>'
+                     f'<div class="card flat">{rows}</div>')
+    n = len(planner.RECIPES)
+    cta = ('<a class=btn href="/setup">Подобрать меню на неделю</a>' if getattr(_req, "uid", None) else
+           '<form method=post action=/start><button>Подобрать меню на неделю</button></form>')
+    body = (f'<h1>Рецепты на каждый день для семьи</h1>'
+            f'<p class=muted style="margin:-4px 0 12px">{n} простых домашних блюд: завтраки, супы, курица, рыба, котлеты. '
+            f'У каждого — продукты в граммах на семью из 4 человек, пошаговые шаги, время и КБЖУ. '
+            f'★ — блюда, которые любят дети.</p>{cta}'
+            f'<div class=chips style="margin:14px 0 4px">{toc}</div>' + "".join(parts) + cta)
+    items = [{"@type": "ListItem", "position": i, "url": abs_url(f"/recipe/{r['key']}")}
+             for i, r in enumerate(planner.RECIPES, 1)]
+    return page("Рецепты", body, "recipes", {
+        "title": f"Рецепты на каждый день для семьи — {n} блюд с граммовками | Парампару",
+        "description": f"{n} простых домашних рецептов на семью из 4 человек: завтраки, супы, курица, рыба, "
+                       "котлеты и запеканки. Граммовки, пошаговые шаги, время готовки и КБЖУ.",
+        "canonical": "/recipes", "index": True,
+        "jsonld": [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": items}]})
+
+
+ROBOTS = """User-agent: *
+Disallow: /setup
+Disallow: /dishes
+Disallow: /list
+Disallow: /swap/
+Disallow: /item/
+Disallow: /account
+Disallow: /admin/
+Disallow: /pimg/
+Disallow: /photo/
+Allow: /
+
+User-agent: Yandex
+Clean-param: x /recipe/
+Disallow: /setup
+Disallow: /dishes
+Disallow: /list
+Disallow: /swap/
+Disallow: /item/
+Disallow: /account
+Disallow: /admin/
+Disallow: /pimg/
+Disallow: /photo/
+Allow: /
+
+Sitemap: {site}/sitemap.xml
+"""
+
+
+def sitemap() -> bytes:
+    day = now_msk().strftime("%Y-%m-%d")
+    urls = [("/", "1.0"), ("/recipes", "0.9")] + [(f"/recipe/{r['key']}", "0.7") for r in planner.RECIPES] + \
+           [("/privacy", "0.2")]
+    body = "".join(f"<url><loc>{abs_url(u)}</loc><lastmod>{day}</lastmod><priority>{pr}</priority></url>" for u, pr in urls)
+    return ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            + body + "</urlset>").encode()
 
 
 # ------------------------------------------------------------------ вход, профиль, политика
@@ -1006,6 +1181,9 @@ def login_form(email: str = "", title: str = "Вход по почте", button:
 <span class=small>Соглашаюсь с <a href="/privacy" target=_blank>политикой обработки персональных данных</a></span></label>
 <button{" class=sec" if secondary else ""}>{button}</button></form>
 <p class="muted small" style="margin:10px 0 0">Пароль не нужен: пришлём код из 6 цифр.</p></div>"""
+
+
+LANDING_FAQ = [('Сколько стоит пользоваться сервисом?', 'Бесплатно. Регистрация не нужна: меню сохраняется в браузере, а по почте его можно сохранить, чтобы открыть с другого устройства.'), ('Как сервис подбирает меню под бюджет?', 'Вы указываете бюджет на неделю, состав семьи и магазины. Сервис подбирает завтраки, обеды и ужины так, чтобы продукты на неделю уложились в сумму, а если не укладываются — берёт продукты подешевле или меняет блюда.'), ('Какие магазины вы сравниваете?', 'Магнит, ВкусВилл, Глобус и METRO с доставкой по Москве и области. Цены обновляются каждое утро.'), ('Учитываются ли дети?', 'Да. Порция ребёнка считается как 0,7 взрослой, а блюда, которые обычно любят дети, отмечены звёздочкой.'), ('Можно ли исключить продукты, которые мы не едим?', 'Да: рыбу, свинину и говядину, грибы, молочное, творог или любой отдельный продукт. Если в блюде есть исключённый продукт, сервис заменит его похожим или подберёт другое блюдо.'), ('Как часто придётся готовить?', 'По умолчанию обеды и ужины готовятся 2 раза в неделю на несколько дней вперёд — готовое хранится в холодильнике не дольше 4 дней. Можно выбрать 3 раза в неделю или почти каждый день.')]
 
 
 def landing_page(env: dict, error: str = "", email: str = "", session: bool = False) -> bytes:
@@ -1021,6 +1199,11 @@ def landing_page(env: dict, error: str = "", email: str = "", session: bool = Fa
                                           "Глобус и METRO и покажем, где дешевле."))
     how = "".join(f'<div class=step><span class=num>{i}</span><div><b>{E(t)}</b><div class="muted small">{E(d)}</div></div></div>'
                   for i, (t, d) in enumerate(steps, 1))
+    popular = [r for r in planner.RECIPES if "fav" in r["tags"]][:6]
+    pop = "".join(f'<a class=meal href="/recipe/{E(r["key"])}">{thumb(r["key"])}<span class=t><h3>{E(r["name"])}</h3>'
+                  f'<span class="muted small">{r["minutes"]} мин</span></span></a>' for r in popular)
+    faq = "".join(f'<details class=faq><summary>{E(q)}</summary><p class=muted style="margin:0 0 12px">{E(a)}</p></details>'
+                  for q, a in LANDING_FAQ)
     login = ("" if session else
              f'<details class=card{" open" if email or error else ""}><summary>Уже есть аккаунт? Войти</summary>'
              + login_form(email, "", "Получить код", True).replace("<div class=card><h2></h2>", "<div>", 1) + '</details>')
@@ -1030,9 +1213,10 @@ def landing_page(env: dict, error: str = "", email: str = "", session: bool = Fa
 color:var(--dark);display:flex;align-items:center;justify-content:center;font-weight:800}}
 .gains{{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}}
 .gains div{{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px}}
-.gains b{{display:block;font:800 18px Manrope,system-ui,sans-serif;color:var(--acc)}}</style>
+.gains b{{display:block;font:800 18px Manrope,system-ui,sans-serif;color:var(--acc)}}
+.faq{{border-top:1px solid var(--soft)}}.faq summary{{font-weight:600}}</style>
 <div style="font-weight:800;margin:6px 0 18px;color:var(--acc)">{site}</div>
-<h1 style="font-size:30px">Меню на неделю под ваш бюджет</h1>
+<h1 style="font-size:30px">Меню на неделю для семьи под ваш бюджет</h1>
 <p class=muted style="font-size:16px;margin:-4px 0 16px">Перестаньте каждый вечер думать, что приготовить, и переплачивать
 в магазине: составим меню для всей семьи, дадим рецепты и список покупок там, где дешевле.</p>
 {cta}
@@ -1042,8 +1226,20 @@ color:var(--dark);display:flex;align-items:center;justify-content:center;font-we
 <div><b>100+ блюд</b>семейные рецепты с граммовками</div><div><b>Под бюджет</b>дорогое заменим, если не укладываемся</div></div>
 <div class=card><h2>Как это работает</h2>{how}</div>
 {cta}
+<h2 style="margin:22px 4px 8px">Что будем готовить</h2>
+<div class="card flat">{pop}</div>
+<a class="btn sec" href="/recipes">Все {len(planner.RECIPES)} рецептов</a>
+<div class=card style="margin-top:12px"><h2>Частые вопросы</h2>{faq}</div>
 {login}
-""", "landing")
+""", "landing", {
+        "title": "Меню на неделю для семьи под бюджет — рецепты и список покупок | Парампару",
+        "description": "Бесплатно составим меню на неделю для семьи под ваш бюджет: завтраки, обеды и ужины с рецептами, "
+                       "список продуктов и магазин, где он дешевле — Магнит, ВкусВилл, Глобус или METRO.",
+        "canonical": "/", "index": not session,
+        "jsonld": [{"@context": "https://schema.org", "@type": "WebSite", "name": "Парампару", "url": abs_url("/")},
+                   {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+                       {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+                       for q, a in LANDING_FAQ]}]})
 
 
 def code_page(email: str, error: str = "") -> bytes:
@@ -1079,7 +1275,9 @@ def privacy_page(env: dict) -> bytes:
 <p><b>Изображения блюд</b> — фотографии из Wikimedia Commons по свободным лицензиям (автор и лицензия указаны на странице
 рецепта) или иллюстрации, сгенерированные нейросетью (помечены).</p>
 <p style="margin-bottom:0">Ставя отметку при входе, вы даёте согласие на обработку этих данных для перечисленных целей. Согласие можно
-отозвать, удалив аккаунт или написав оператору.</p></div>""", "privacy")
+отозвать, удалив аккаунт или написав оператору.</p></div>""", "privacy",
+                {"canonical": "/privacy", "index": True,
+                 "description": "Какие данные обрабатывает сервис Парампару, зачем и как их удалить."})
 
 
 def settings_card(st: dict) -> str:
@@ -1369,10 +1567,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/privacy":
             self.begin()
             return self.send(privacy_page(self.env))
+        if path == "/robots.txt":
+            return self.send_bytes(ROBOTS.format(site=SEO["site"]).encode(), "text/plain; charset=utf-8", cache=True)
+        if path == "/sitemap.xml":
+            return self.send_bytes(sitemap(), "application/xml; charset=utf-8", cache=True)
         user = self.begin()
+        if path == "/recipes":
+            return self.send(recipes_page())
         if not user:
             if path == "/":
                 return self.send(landing_page(self.env))
+            if path.startswith("/recipe/") and path[8:] in planner.REC:
+                return self.send(recipe_page(path[8:], {}, self.env))
+            if path.startswith("/recipe/"):
+                return self.send(b"not found", 404)
             return self.redirect("/")
         uid, st = user["id"], _req.st
         q = parse_qs(self.path.partition("?")[2])
@@ -1647,6 +1855,8 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     env = ensure_secret(read_env())
     Handler.env = env
+    SEO.update(site="https://" + (env.get("SITE_HOST") or "parampa.ru"),
+               yandex=env.get("YANDEX_VERIFICATION", ""), google=env.get("GOOGLE_VERIFICATION", ""))
     port = int(env.get("WEB_PORT", 8080))
     host = env.get("WEB_HOST", "127.0.0.1")
     users.db()
