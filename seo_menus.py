@@ -52,21 +52,35 @@ def pages() -> list[dict]:
     return out
 
 
-def cfg_of(p: dict, avoid: list | None = None) -> dict:
+def cfg_of(p: dict, avoid: list | None = None, attempt: int = 0) -> dict:
     return {"adults": p["adults"], "kids": p["kids"], "days": 7, "start_day": 0, "lunch": "weekend",
-            "budget": p["budget"], "reserve": 0, "tier": p["tier"], "cooks": 2, "seed": p["budget"] // 1000,
-            "balance": "none", "avoid": avoid or []}
+            "budget": p["budget"], "reserve": 0, "tier": p["tier"], "cooks": 2,
+            "seed": p["budget"] // 1000 + 7 * attempt, "balance": "none", "avoid": avoid or []}
 
 
-def compute(p: dict, avoid: list | None = None) -> dict | None:
-    """Меню для страницы или None, если в такой бюджет сегодня не уложиться — такую страницу не показываем."""
-    c = cfg_of(p, avoid)
-    try:
-        plan = planner.make_plan(c)
-    except planner.PlanError:
+ATTEMPTS = 4
+
+
+def compute(p: dict, avoid: list | None = None, floor: float = 0) -> dict | None:
+    """Меню для страницы или None, если в такой бюджет сегодня не уложиться — такую страницу не показываем.
+    floor — сколько стоит меню предыдущего (меньшего) бюджета той же семьи: меню на больший бюджет не должно
+    выйти дешевле. Пробуем несколько вариантов и берём самый близкий к бюджету."""
+    best = None
+    for attempt in range(ATTEMPTS):
+        c = cfg_of(p, avoid, attempt)
+        try:
+            plan = planner.make_plan(c)
+        except planner.PlanError:
+            continue
+        if not plan.fits:
+            continue
+        if best is None or plan.food_total > best[1].food_total:
+            best = (c, plan)
+        if plan.food_total >= floor and plan.food_total >= p["budget"] * 0.85:
+            break                                   # достаточно близко к бюджету и не дешевле соседа
+    if not best:
         return None
-    if not plan.fits:
-        return None
+    c, plan = best
     d = asdict(plan)
     d["fits"] = True
     return {**p, "cfg": c, "plan": d}
@@ -91,19 +105,20 @@ def refresh(lock=None, log=print) -> dict:
     prices_at = planner.last_collected()
     menus = {}
     t0 = time.time()
-    prev = {}                                   # блюда меню предыдущего бюджета той же семьи
+    prev = {}                                   # блюда и стоимость меню предыдущего бюджета той же семьи
     for p in pages():
         fam = (p["adults"], p["kids"])
+        avoid, floor = prev.get(fam, ([], 0))
         if lock:
             lock.acquire()
         try:
-            m = compute(p, prev.get(fam))
+            m = compute(p, avoid, floor)
         finally:
             if lock:
                 lock.release()
         if m:
             menus[p["slug"]] = m
-            prev[fam] = sorted({k for _, _, k in m["plan"]["slots"]})
+            prev[fam] = (sorted({k for _, _, k in m["plan"]["slots"]}), m["plan"]["food_total"])
     data = {"prices_at": prices_at, "computed": time.strftime("%Y-%m-%d %H:%M"), "menus": menus}
     save(data)
     log(f"SEO-меню: {len(menus)} из {len(pages())} страниц за {time.time() - t0:.0f} с (цены от {prices_at})")
