@@ -282,15 +282,16 @@ h1{font-size:32px}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
 .dside{position:sticky;top:96px}.dside .btn,.dside button{margin-top:8px}
 .wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}
-.wk7 .dh{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;font:800 15px Manrope,system-ui,sans-serif;text-decoration:none;color:var(--ink)}
+.wk7 .dh{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 10px;border-radius:10px;font:800 15px Manrope,system-ui,sans-serif;text-decoration:none;color:var(--ink)}
 .wk7 .dh i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
-.wk7 .col{display:flex;flex-direction:column;gap:8px;border-radius:16px}
-.wk7 .col.on{background:var(--tint);padding:6px;margin:-6px}.wk7 .col.on .dh{color:var(--dark)}
-.wk7 a.c{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;text-decoration:none;color:var(--ink);min-height:150px}
-.wk7 a.c:hover{border-color:var(--acc)}
-.wk7 .c .ph{width:100%;height:64px;border-radius:10px}
+.wk7 .dh.on{background:var(--acc);color:#fff}.wk7 .dh.on i{background:#fff}
+.wk7 .c{display:flex;flex-direction:column;gap:4px;height:196px;box-sizing:border-box;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;text-decoration:none;color:var(--ink);overflow:hidden}
+.wk7 a.c:hover{border-color:var(--acc)}.wk7 .c.on{border:2px solid var(--acc);padding:7px}
+.wk7 .c.none{background:transparent;border-style:dashed;height:auto;min-height:60px;align-items:center;justify-content:center;text-align:center}.wk7 .c.none.on{border-width:1px;border-color:var(--acc);padding:8px}
+.wk7 .c .ph{width:100%;height:72px;flex:none;border-radius:10px}
 .wk7 .c .k{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
-.wk7 .c b{font-size:13px;line-height:1.25;font-weight:600}.wk7 .c .tag{align-self:flex-start;font-size:11px}
+.wk7 .c b{font-size:13px;line-height:1.25;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wk7 .c .tag{align-self:flex-start;font-size:11px;margin-top:auto}
 .cook div+div{border-top:1px solid var(--soft);margin-top:8px;padding-top:8px}
 /* покупки */
 .lgrid{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;grid-template-rows:auto auto 1fr;gap:0 28px;
@@ -314,7 +315,7 @@ grid-template-areas:"shop items sum" "shop items send" "shop items .";align-item
 }
 @media(min-width:1024px) and (max-width:1279px){
 .dgrid{grid-template-columns:1fr}.dside{position:static;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
-.dside>*{margin-top:0}.wk7 .c .ph{height:52px}
+.dside>*{margin-top:0}.wk7 .c{height:180px}.wk7 .c .ph{height:56px}
 .lgrid{grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"shop sum" "shop items" "shop send"}
 .lsum{position:static}.rgrid{grid-template-columns:360px minmax(0,1fr)}
 }
@@ -783,19 +784,26 @@ def menu_page(st: dict, env: dict, error: str = "", day: int | None = None) -> b
     mob = "".join(out)
     # широкий экран: вся неделя сеткой и боковая колонка
     order = {"breakfast": 0, "lunch": 1, "dinner": 2}
+    # сетка строками: завтраки, обеды, ужины — чтобы карточки стояли ровно и были одной высоты
+    by = {(d, m): k for d, m, k in slots}
+    meals = [m for m in ("breakfast", "lunch", "dinner") if any(mm == m for _, mm, _ in slots)]
     cols = []
     for d in days:
-        cells = []
-        for dd, m, k in sorted((x for x in slots if x[0] == d), key=lambda x: order[x[1]]):
-            r = planner.REC[k]
-            tag = ('<span class=tag>Готовим</span>' if (dd, m) in cooks and (m == "breakfast" or not cdays or d in cdays)
-                   else "")
-            cells.append(f'<a class=c href="/recipe/{E(k)}">{thumb(k)}<span class=k>{planner.MEAL_NAMES[m]}</span>'
-                         f'<b>{E(dname(r))}{fav(r)}</b>{tag}</a>')
         lab = planner.day_label(c, d)
-        cols.append(f'<div class="col{" on" if d == today else ""}"><a class=dh href="/?d={d}"'
-                    f'{" aria-current=date" if d == today else ""}>{E(lab)}{"<i title=&quot;День готовки&quot;></i>" if is_cook(d) else ""}</a>'
-                    f'{"".join(cells)}</div>')
+        cols.append(f'<a class="dh{" on" if d == today else ""}" href="/?d={d}"{" aria-current=date" if d == today else ""}>'
+                    f'{E(lab)}{"<i title=&quot;День готовки&quot;></i>" if is_cook(d) else ""}</a>')
+    for m in meals:
+        for d in days:
+            k = by.get((d, m))
+            on = " on" if d == today else ""
+            if not k:
+                cols.append(f'<span class="c none{on}"><span class=k>{planner.MEAL_NAMES[m]}</span>'
+                            f'<span class="muted small">не дома</span></span>')
+                continue
+            r = planner.REC[k]
+            tag = '<span class=tag>Готовим</span>' if (d, m) in cooks else ""
+            cols.append(f'<a class="c{on}" href="/recipe/{E(k)}" title="{E(dname(r))}">{thumb(k)}'
+                        f'<span class=k>{planner.MEAL_NAMES[m]}</span><b>{E(dname(r))}{fav(r)}</b>{tag}</a>')
     cook_card = ""
     if cdays:
         parts = []
