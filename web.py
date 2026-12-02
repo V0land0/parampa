@@ -281,13 +281,14 @@ h1{font-size:32px}
 /* неделя */
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
 .dside{position:sticky;top:96px}.dside .btn,.dside button{margin-top:8px}
-.wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px;align-items:start;max-width:1000px}
+.dside .pill{white-space:nowrap}
 .wk7 .dh{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 10px;border-radius:10px;font:800 15px Manrope,system-ui,sans-serif;text-decoration:none;color:var(--ink)}
 .wk7 .dh i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
 .wk7 .dh.on{background:var(--acc);color:#fff}.wk7 .dh.on i{background:#fff}
 .wk7 .c{display:flex;flex-direction:column;gap:4px;height:196px;box-sizing:border-box;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;text-decoration:none;color:var(--ink);overflow:hidden}
 .wk7 a.c:hover{border-color:var(--acc)}.wk7 .c.on{border:2px solid var(--acc);padding:7px}
-.wk7 .c.none{background:transparent;border-style:dashed;height:auto;min-height:60px;align-items:center;justify-content:center;text-align:center}.wk7 .c.none.on{border-width:1px;border-color:var(--acc);padding:8px}
+.wk7 .c.none{background:transparent;border-style:dashed;height:auto;min-height:60px;align-self:stretch;align-items:center;justify-content:center;text-align:center}.wk7 .c.none.on{border-width:1px;border-color:var(--acc);padding:8px}
 .wk7 .c .ph{width:100%;height:72px;flex:none;border-radius:10px}
 .wk7 .c .k{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
 .wk7 .c b{font-size:13px;line-height:1.25;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -823,7 +824,7 @@ def menu_page(st: dict, env: dict, error: str = "", day: int | None = None) -> b
                      f'Готовое храните в холодильнике.</div></div>')
     desk = (f'<div class="desk"><div class=dgrid><div><div class=row style="align-items:baseline">'
             f'<h1>Меню на неделю</h1><span class="muted small">Нажмите на блюдо — откроется рецепт</span></div>'
-            f'{err_card(error)}<div class=wk7>{"".join(cols)}</div>'
+            f'{err_card(error)}<div class=wk7 style="grid-template-columns:repeat({len(days)},minmax(0,1fr))">{"".join(cols)}</div>'
             f'{foot}</div><aside class=dside>{budget_card(p, c)}{guest_banner()}{cook_card}'
             f'<a class="btn" href="/list">Список покупок · {planner.rub(p["pay_total"])}</a>'
             f'<a class="btn sec" href="/dishes">Все блюда и замены</a>'
