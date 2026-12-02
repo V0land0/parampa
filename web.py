@@ -1122,7 +1122,7 @@ def recipe_page(key: str, st: dict, env: dict, error: str = "", meals: int = 1) 
         + '. Готовьте так же.</p>') if subs else ""
     if t["water"]:
         ings += f"<li><span>Вода</span><span class=muted>{t['water'] / 1000:.1f} л</span></li>".replace(".", ",")
-    steps = "".join(f'<label class=stp><input type=checkbox><span><b>{i}.</b>{E(x)}</span></label>'
+    steps = "".join(f'<label class=stp id="step-{i}"><input type=checkbox><span><b>{i}.</b>{E(x)}</span></label>'
                     for i, x in enumerate(t["steps"], 1)) or "<p class=muted>Шаги для этого блюда ещё не написаны.</p>"
     own, _ = photo_of(key)
     ai = auto_idx(key)
@@ -1210,6 +1210,15 @@ def recipe_section(r: dict) -> tuple[str, str]:
     return "drugoe", "Другое"
 
 
+def step_name(i: int, text: str) -> str:
+    """Короткое имя шага для разметки: «Шаг 2. Обжарить лук с морковью»."""
+    head = re.split(r"[.,;:]| — ", text, maxsplit=1)[0].strip()
+    words = head.split()
+    if len(words) > 7:
+        head = " ".join(words[:7]) + "…"
+    return f"Шаг {i}. {head}"
+
+
 def recipe_meta(r: dict, t: dict, kc, pr, fa, ca, key: str) -> dict:
     """Заголовок, описание и разметка schema.org/Recipe для поисковиков (рецепт на семью 2 + 2 по умолчанию)."""
     name = r["name"]
@@ -1221,7 +1230,12 @@ def recipe_meta(r: dict, t: dict, kc, pr, fa, ca, key: str) -> dict:
           "image": [abs_url(img_url(key))], "recipeCategory": section,
           "recipeYield": "4 порции", "totalTime": f"PT{r['minutes']}M",
           "recipeIngredient": [f"{n} — {q}" for _, n, q, _ in t["ings"]],
-          "recipeInstructions": [{"@type": "HowToStep", "text": x} for x in t["steps"]],
+          "recipeCuisine": "Домашняя кухня",
+          "keywords": ", ".join(dict.fromkeys([name.lower(), section.lower(), *main, "рецепт на семью",
+                                              "бюджетное меню", "меню на неделю"])),
+          "recipeInstructions": [{"@type": "HowToStep", "name": step_name(i, x), "text": x,
+                                  "url": abs_url(f"/recipe/{key}#step-{i}")}
+                                 for i, x in enumerate(t["steps"], 1)],
           "nutrition": {"@type": "NutritionInformation", "calories": f"{kc:.0f} ккал",
                         "proteinContent": f"{pr:.0f} г", "fatContent": f"{fa:.0f} г", "carbohydrateContent": f"{ca:.0f} г"},
           "author": {"@type": "Organization", "name": "Парампару"}}
