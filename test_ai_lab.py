@@ -40,6 +40,7 @@ class LabTests(unittest.TestCase):
         lab.post(self.h, {'id': 1}, True, 'ok', len(raw))
         req = call.call_args.args[0]
         payload = json.loads(req.data)
+        self.assertEqual(payload['reasoning_effort'], 'none')
         self.assertEqual(req.get_header('Authorization'), 'Api-Key fake-key')
         self.assertEqual([p['image_url']['url'] for p in
                           payload['messages'][0]['content'][1:]], self.data['photos'])
@@ -52,3 +53,15 @@ class LabTests(unittest.TestCase):
     def test_empty_result(self, call):
         call.return_value = io.BytesIO(b'{"choices":[]}')
         self.assertIn('error', lab.run(self.env, self.data))
+
+    @patch('ai_lab.urllib.request.urlopen')
+    def test_limit(self, call):
+        for model in lab.MODELS:
+            response = dict(choices=[dict(finish_reason='length')],
+                            usage=dict(completion_tokens=800, completion_tokens_details=dict(reasoning_tokens=790)))
+            call.return_value = io.BytesIO(json.dumps(response).encode())
+            row = lab.run(self.env, dict(self.data, model=model, disable_thinking=model!='qwen3.6-35b-a3b'))
+            self.assertNotIn('reasoning_effort', json.loads(call.call_args.args[0].data))
+            self.assertEqual(row['reasoning'], 790)
+            self.assertIn('error', row)
+            self.assertNotIn('found', row)

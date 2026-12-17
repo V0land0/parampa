@@ -48,6 +48,8 @@ def run(env, data):
     content.extend(dict(type='image_url', image_url=dict(url=url)) for url in data['photos'])
     payload = dict(model=f'gpt://{folder}/{model}', temperature=data['temperature'],
                    max_tokens=data['limit'], messages=[dict(role='user', content=content)])
+    if model == 'qwen3.6-35b-a3b' and data.get('disable_thinking', True) is True:
+        payload['reasoning_effort'] = 'none'
     req = urllib.request.Request('https://ai.api.cloud.yandex.net/v1/chat/completions',
         json.dumps(payload, ensure_ascii=False).encode(), {
             'Content-Type': 'application/json', 'OpenAI-Project': folder,
@@ -61,12 +63,14 @@ def run(env, data):
     cost = None
     if type(incoming) is int and type(outgoing) is int:
         cost = round((incoming*a + outgoing*b)/1000, 4)
-    row = dict(seconds=round(time.monotonic()-start, 2), incoming=incoming,
+    details = usage.get('completion_tokens_details') or {}
+    row = dict(reasoning=details.get('reasoning_tokens') if isinstance(details, dict) else None,
+               seconds=round(time.monotonic()-start, 2), incoming=incoming,
                outgoing=outgoing, cost=cost)
     try:
         choice = result['choices'][0]
         if choice.get('finish_reason') == 'length':
-            return dict(row, error='Ответ оборвался на лимите токенов.')
+            return dict(row, error='Исчерпан лимит ответа. Запуск исключён из оценки качества.')
         raw = choice['message']['content'].strip()
         parsed = json.loads(raw.removeprefix('```json').removeprefix('```').removesuffix('```').strip())
         for key in ('found', 'possible'):
@@ -143,6 +147,7 @@ UI = r"""
 <label for=model>3. Модель Yandex AI Studio</label><select id=model>@models</select>
 <div class=pair><div><label for=temp>Температура</label><input id=temp type=number value=0.1 min=0 max=1 step=0.1></div>
 <div><label for=limit>Лимит токенов</label><input id=limit type=number value=800 min=64 max=2000></div></div>
+<label id=thinkingLabel><input style="width:auto" id=noThinking type=checkbox checked> Отключить рассуждения Qwen 3.6</label>
 <label for=variant>Инструкция</label><select id=variant><option>№3 · Адаптация под каталог</option><option>№2 · Адаптация без каталога</option><option>Свой промпт</option></select>
 <textarea id=promptLab rows=7 maxlength=8000></textarea>
 <p class=muted>Один запуск отправит все выбранные фото и инструкцию в Yandex AI Studio. Запрос платный. Уберите из кадра личные данные.</p>
@@ -163,6 +168,8 @@ const end='\nВерни только JSON {"found":[],"possible":[]}. В found �
 const prompts=[common+'Используй только точные названия из справочника. Не подменяй отсутствующие продукты похожими. Один объект соответствует одному ингредиенту.\n'+$('lab').dataset.catalog+end,
 common+'Перечисли максимально полный список видимых продуктов простыми названиями. Указывай каждый вид овощей отдельно.'+end];
 let custom='',photos=[],series=0,version=0,busy=false;
+$('model').onchange=()=> $('thinkingLabel').style.display=$('model').value==='qwen3.6-35b-a3b'?'block':'none';
+$('model').onchange();
 area.value=prompts[0];
 $('variant').onchange=()=>area.value=prompts[$('variant').selectedIndex]??custom;
 area.oninput=()=>{custom=area.value;$('variant').selectedIndex=2};
@@ -180,7 +187,7 @@ function snapshot(manual){
  const truth=unique($('truth').value.split(/[,;\n]/));
  const group=JSON.stringify([manual?'импорт':version,truth]);
  if(!seriesIds.has(group))seriesIds.set(group,++series);
- return {group:manual?'Импорт':seriesIds.get(group),truth,model:manual?'Импорт':$('model').selectedOptions[0].text,
+ return {thinking:$('model').value==='qwen3.6-35b-a3b'&&$('noThinking').checked,group:manual?'Импорт':seriesIds.get(group),truth,model:manual?'Импорт':$('model').selectedOptions[0].text,
  prompt:area.value,label:manual?'—':$('variant').selectedOptions[0].text,temp:$('temp').value,limit:$('limit').value,manual};
 }
 function show(data,s){
@@ -201,7 +208,7 @@ function show(data,s){
    }
    add('code',JSON.stringify({found:data.found,possible:data.possible}));
  }
- if(!s.manual){add('p','Температура '+s.temp+' · Лимит '+s.limit);add('small',s.prompt)}
+ if(!s.manual){add('p','Температура '+s.temp+' · Лимит '+s.limit);add('p','Запрошенный режим рассуждений · '+(s.thinking?'выключен':'по умолчанию')+' · Токены рассуждений · '+(data.reasoning??'нет данных'));add('small',s.prompt)}
  for(const v of [s.group,s.model,s.label,...metrics,data.seconds??'—',(data.incoming??'—')+' / '+(data.outgoing??'—'),data.cost??'—'])tr.insertCell().textContent=v;
  $('runs').prepend(tr);report.open=true;$('reports').prepend(report);
 }
@@ -240,7 +247,7 @@ $('goLab').onclick=async()=>{
  if(!photos.length||!area.value.trim()||!$('temp').value||!$('limit').value||!$('temp').reportValidity()||!$('limit').reportValidity()){
  status.textContent='Проверьте фотографии, промпт и параметры.';return}
  const s=snapshot(false);
- const payload=JSON.stringify({photos,model:$('model').value,prompt:s.prompt,temperature:+s.temp,limit:+s.limit});
+ const payload=JSON.stringify({photos,disable_thinking:s.thinking,model:$('model').value,prompt:s.prompt,temperature:+s.temp,limit:+s.limit});
  busy=true;$('goLab').disabled=true;status.textContent='Ожидаем ответ Yandex AI Studio…';
  try{
    const res=await fetch('/admin/ai-lab',{method:'POST',headers:{'Content-Type':'application/json','X-Lab-CSRF':$('lab').dataset.token},body:payload,signal:AbortSignal.timeout(50000)});
