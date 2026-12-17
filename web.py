@@ -1651,31 +1651,68 @@ def landing_page(env: dict, error: str = "", email: str = "", session: bool = Fa
              f'<details class=card{" open" if email or error else ""}><summary>Уже есть аккаунт? Войти</summary>'
              + login_form(email, "", "Получить код", True).replace("<div class=card><h2></h2>", "<div>", 1) + '</details>')
     return page(env.get("SITE_NAME", "Парампару"), f"""
-<style>.step{{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--soft)}}
-.step:first-of-type{{border-top:0;padding-top:4px}}.num{{flex:none;width:32px;height:32px;border-radius:50%;background:var(--tint);
-color:var(--dark);display:flex;align-items:center;justify-content:center;font-weight:800}}
-.gains{{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}}
-.gains div{{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px}}
-.gains b{{display:block;font:800 18px Manrope,system-ui,sans-serif;color:var(--acc)}}
-.faq{{border-top:1px solid var(--soft)}}.faq summary{{font-weight:600}}</style>
-<div class=mob style="margin:6px 0 18px"><span class=logo>{LOGO_SVG}{site}</span></div>
-<div class=lhero><div>
-<h1 style="font-size:30px">Меню на неделю для семьи под ваш бюджет</h1>
-<p class="muted lead" style="font-size:16px;margin:-4px 0 16px">Перестаньте каждый вечер думать, что приготовить, и переплачивать
-в магазине: составим меню для всей семьи, дадим рецепты и список покупок там, где дешевле.</p>
+<style>.lp .intro,.lp .steps,.lp .tiles,.lp .compare{{display:grid;gap:16px}}
+.lp .intro{{align-items:center;padding:18px 0 26px}}
+.lp .intro h1{{font-size:clamp(33px,4.3vw,58px);letter-spacing:-.04em;line-height:1.07;margin:0 0 18px}}
+.lp em{{font-style:normal;color:var(--acc)}}
+.lp .copy{{font-size:18px;max-width:44ch;margin:0 0 22px}}
+.lp .sample{{background:#fff;border-radius:24px;padding:10px;box-shadow:0 12px 34px #493c2410}}
+.lp .sample img{{width:100%;aspect-ratio:1.85;object-fit:cover;display:block;border-radius:17px}}
+.lp .sample h2{{margin:15px 10px 8px;font-size:20px}}
+.lp .sample a{{display:grid;grid-template-columns:84px 1fr;padding:9px 10px;border-top:1px solid var(--soft);text-decoration:none;color:var(--ink);font-weight:650}}
+.lp .sample span{{font-weight:500;color:var(--muted)}}
+.lp a:hover{{text-decoration:underline}}
+.lp section{{margin:0 0 clamp(32px,5vw,64px)}}
+.lp h2{{font-size:clamp(23px,2.3vw,32px);letter-spacing:-.025em;margin:0 0 18px}}
+.lp .step{{display:flex;gap:14px;padding:20px;background:white;border-radius:18px}}
+.lp .num{{flex:none;background:var(--tint);color:var(--acc);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-weight:800}}
+.lp .step .small{{margin-top:6px;font-size:15px}}
+.lp .compare{{padding:clamp(20px,3vw,40px);background:var(--tint);border-radius:22px;align-items:center}}
+.lp .compare h2{{margin-bottom:10px}}
+.lp .stores{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.lp .stores b{{padding:16px 2px;text-align:center;background:white;border-radius:14px;font-size:15px}}
+.lp .tiles{{margin-bottom:18px}}
+.lp .meal{{background:white;border:0;border-radius:18px}}
+.lp .faq{{border-top:1px solid var(--line)}}
+.lp summary{{font-weight:650;cursor:pointer;padding:16px 0}}
+.lp .end{{text-align:center;padding:28px 12px;background:white;border-radius:22px}}
+.lp+footer{{border-top:1px solid var(--line);padding:22px 0}}
+@media(min-width:1024px){{
+.lp .intro,.lp .compare{{grid-template-columns:1.05fr 1fr;gap:5vw}}
+.lp .steps,.lp .tiles{{grid-template-columns:repeat(3,1fr)}}
+.lp .meal{{display:block;padding:10px}}
+.lp .meal .ph{{display:block;width:100%;height:auto;aspect-ratio:1.8}}
+.lp .meal .t{{display:block;padding:10px}}
+.lp .end form,.lp .end .btn{{max-width:340px;margin:auto}}
+body:has(.lp) .dtop{{border-bottom:1px solid var(--line)}}
+}}</style>
+<div class=lp>
+<div class=mob><span class=logo>{LOGO_SVG}{site}</span>
+<nav style="display:flex;gap:18px;margin:14px 0"><a href="/recipes">Рецепты</a><a href="/menu">Меню по бюджету</a></nav></div>
+<div class=intro><div>
+<h1>Меню на неделю для семьи <em>под ваш бюджет</em></h1>
+<p class="muted copy">Укажите, на сколько человек готовите и сколько хотите потратить. Мы подберём блюда, рассчитаем порции и соберём список покупок с ценами.</p>
 {cta}
-<p class="muted small" style="margin:10px 0 20px">Бесплатно и без регистрации · займёт около минуты</p>
+<p class="muted small">Бесплатно и без регистрации · около минуты</p>
 {err_card(error)}</div>
-<div class=card><h2>Как это работает</h2>{how}</div></div>
-<div class=gains><div><b>2 раза</b>в неделю готовка обедов и ужинов</div><div><b>4 магазина</b>сравниваем цены каждое утро</div>
-<div><b>100+ блюд</b>семейные рецепты с граммовками</div><div><b>Под бюджет</b>дорогое заменим, если не укладываемся</div></div>
-<div class=mob>{cta}</div>
-<h2 style="margin:22px 4px 8px">Что будем готовить</h2>
-<div class="card flat popg">{pop}</div>
-<div class=lmore><a class="btn sec" href="/recipes">Все {len(planner.RECIPES)} рецептов</a>
-<a class="btn sec" href="/menu">Готовые меню на неделю под бюджет</a></div>
-<div class=card style="margin-top:12px"><h2>Частые вопросы</h2>{faq}</div>
+<div class=sample>
+<img src="{img_url('oven_wings')}" alt="Запечённые крылышки с картофелем" fetchpriority="high">
+<h2>Пример меню на один день</h2>
+<a href="/recipe/syrniki"><span>Завтрак</span>Сырники со сметаной</a>
+<a href="/recipe/meatballs_tomato_rice"><span>Обед</span>Куриные тефтели с рисом</a>
+<a href="/recipe/oven_wings"><span>Ужин</span>Крылышки с картофелем</a>
+</div></div>
+<section><h2>Как это работает</h2><div class=steps>{how}</div></section>
+<section class=compare><div><h2>Где дешевле купить продукты на неделю?</h2>
+Каждое утро обновляем цены в четырёх магазинах Москвы и области. Сравним стоимость всего списка в выбранных магазинах и покажем, где он обойдётся дешевле.
+<p><a href="/menu">Посмотреть готовые меню по бюджету →</a></p></div>
+<div class=stores><b>Магнит</b><b>ВкусВилл</b><b>Глобус</b><b>METRO</b></div></section>
+<section><h2>Что будем готовить</h2><div class=tiles>{pop}</div>
+<a class="btn sec" href="/recipes">Все {len(planner.RECIPES)} рецептов</a></section>
+<section><h2>Частые вопросы</h2>{faq}</section>
+<div class=end><h2>Что приготовить на этой неделе?</h2>{cta}</div>
 {login}
+</div>
 """, "landing", wide=True, meta={
         "title": "Меню на неделю для семьи под бюджет — рецепты и список покупок | Парампару",
         "description": "Бесплатно составим меню на неделю для семьи под ваш бюджет: завтраки, обеды и ужины с рецептами, "
