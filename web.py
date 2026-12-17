@@ -37,6 +37,7 @@ import favicon
 import seo_menus
 import photos
 import planner
+import pantry
 import users
 
 BASE = Path(__file__).resolve().parent
@@ -1260,7 +1261,8 @@ def similar_block(r: dict) -> str:
             f'<a class="btn sec" href="/recipes">Все рецепты</a>')
 
 
-def recipes_page() -> bytes:
+def recipes_page(env=None) -> bytes:
+    pantry_label = "Что приготовить по фото" if pantry.enabled(env or {}) else "Подобрать по продуктам"
     groups: dict[str, list] = {}
     for r in planner.RECIPES:
         groups.setdefault(recipe_section(r)[0], []).append(r)
@@ -1282,6 +1284,7 @@ def recipes_page() -> bytes:
             f'<p class=muted style="margin:-4px 0 12px">{n} простых домашних блюд: завтраки, супы, курица, рыба, котлеты. '
             f'У каждого — продукты в граммах на семью из 4 человек, пошаговые шаги, время и КБЖУ. '
             f'★ — блюда, которые любят дети.</p>{cta}'
+            f'<a class="btn sec" href="/pantry">{pantry_label}</a>'
             f'<div class=chips style="margin:14px 0 4px">{toc}</div>' + collections_block()
             + '<a class="btn sec" href="/menu">Готовые меню на неделю под бюджет</a>' + "".join(parts) + cta)
     items = [{"@type": "ListItem", "position": i, "url": abs_url(f"/recipe/{r['key']}")}
@@ -2032,7 +2035,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_bytes(sitemap(), "application/xml; charset=utf-8", cache=True)
         user = self.begin()
         if path == "/recipes":
-            return self.send(recipes_page())
+            return self.send(recipes_page(self.env))
+        if path == "/pantry":
+            return self.send(page("Что есть дома?", pantry.body(self.env, planner.ING, planner.RECIPES, chip), "recipes"))
         if path.startswith("/recipes/"):
             body = collection_page(path[9:])
             return self.send(body) if body else self.send(b"not found", 404)
@@ -2105,6 +2110,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(b"bad origin", 403)
         n = int(self.headers.get("Content-Length", 0) or 0)
         path = self.path.split("?")[0]
+        if path == "/pantry/scan":
+            return pantry.scan(self, n, planner.ING)
         if path == "/start":
             form = parse_qs(self.rfile.read(min(n, 2_000)).decode(errors="ignore"))
             src = seo_menus.load()["menus"].get(form.get("from", [""])[0])
