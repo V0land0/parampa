@@ -37,6 +37,7 @@ import favicon
 import seo_menus
 import photos
 import planner
+import ai_lab
 import users
 
 BASE = Path(__file__).resolve().parent
@@ -1766,7 +1767,7 @@ def account_page(env: dict, user: dict) -> bytes:
         s = users.stats()
         adm = (f'<div class=card><h2>Сервис</h2><div class="muted small">Пользователей: {s["users"]} · заходили за неделю: '
                f'{s["active_7d"]} · новых за неделю: {s["new_7d"]} · гостей за неделю: {s["guests_7d"]} · цены собраны: '
-               f'{E(collected_label())}</div><a class="btn sec" href="/admin/photos">Выбрать фото блюд</a></div>')
+               f'{E(collected_label())}</div><a class="btn sec" href="/admin/photos">Выбрать фото блюд</a><a class="btn sec" href="/admin/ai-lab">AI Lab · Распознавание продуктов</a></div>')
     return page("Профиль", f"""
 <h1>Профиль</h1>
 <div class=card><div class=row><div><div class="muted small">Вы вошли как</div><b>{E(user["email"])}</b></div>
@@ -2031,6 +2032,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/sitemap.xml":
             return self.send_bytes(sitemap(), "application/xml; charset=utf-8", cache=True)
         user = self.begin()
+        if path == "/admin/ai-lab":
+            if not is_admin(self.env, user) or user.get("guest"):
+                return self.send(b"not found", 404)
+            return self.send(page("AI Lab", ai_lab.body(self.env, _req.csrf, planner.ING), "admin", wide=True))
         if path == "/recipes":
             return self.send(recipes_page())
         if path.startswith("/recipes/"):
@@ -2105,6 +2110,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(b"bad origin", 403)
         n = int(self.headers.get("Content-Length", 0) or 0)
         path = self.path.split("?")[0]
+        if path == "/admin/ai-lab":
+            user = self.begin()
+            return ai_lab.post(self, user, is_admin(self.env, user), _req.csrf, n)
         if path == "/start":
             form = parse_qs(self.rfile.read(min(n, 2_000)).decode(errors="ignore"))
             src = seo_menus.load()["menus"].get(form.get("from", [""])[0])
